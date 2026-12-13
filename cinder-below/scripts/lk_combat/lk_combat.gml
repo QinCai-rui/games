@@ -498,7 +498,8 @@ function lk_enemy_damage(_enemy, _power, _angle, _quiet = false) {
     var _collapse = _enemy.kind == LK_ENEMY.Boss ? 33 : 18;
     array_push(particles, {px: _enemy.px, py: _enemy.py, dx: 0, dy: 0, life: _collapse,
         max_life: _collapse, color: _enemy.color, size: 0, kind: 5, angle: _enemy.facing, foe: _enemy.kind});
-    hit_stop = max(hit_stop, _enemy.kind == LK_ENEMY.Boss ? 7 : 2);
+    // Ordinary kills should never interrupt movement or held fire.
+    if (_enemy.kind == LK_ENEMY.Boss) hit_stop = max(hit_stop, 5);
     lk_sound(snd_kill, _enemy.kind == LK_ENEMY.Boss ? .72 : random_range(.93, 1.16));
     lk_ring(_enemy.px, _enemy.py, _enemy.color, _enemy.kind == LK_ENEMY.Boss ? 64 : 15, 20);
     shaking = max(shaking, _enemy.kind == LK_ENEMY.Boss ? 12 : 3);

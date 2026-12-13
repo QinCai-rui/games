@@ -2,6 +2,8 @@
 
 Cinder Below is a single-player pixel-art dungeon shooter for Linux. Clear each room, find weapons and relics, and defeat the guardians to relight the keep.
 
+If the browser version stutters, try [Canvas mode](https://games.qincai.xyz/cinder-below/?renderer=canvas). The game selects it automatically when it detects software rendering. Remove the query string to restore automatic selection.
+
 ## Controls
 
 | Action | Keyboard and mouse | Controller |

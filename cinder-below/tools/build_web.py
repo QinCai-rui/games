@@ -79,6 +79,25 @@ def main():
     replace_once(game / "index.html", r'html5game/CinderBelow\.js(?:\?[^"]*)?',
                  f"html5game/CinderBelow.js?cachebust={commit[:7]}")
     replace_once(game / "index.html", r"(?m)^(\s*)background: #[^;]+;", r"\g<1>background: #110d16;")
+    # Select the canvas context before the runner tries WebGL. Software GL can stall
+    # on the final full-window blit even though the game draws at 480x270.
+    replace_once(game / "index.html", r"</canvas>", '''</canvas>
+        <script>
+        (() => {
+            const choice = new URLSearchParams(location.search).get('renderer');
+            if (choice === 'webgl') return;
+            function preferCanvas() {
+                const probe = document.createElement('canvas');
+                const gl = probe.getContext('webgl', {failIfMajorPerformanceCaveat: true});
+                if (!gl) return true;
+                const info = gl.getExtension('WEBGL_debug_renderer_info');
+                const renderer = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+                gl.getExtension('WEBGL_lose_context')?.loseContext();
+                return /swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver/i.test(renderer);
+            }
+            if (choice === 'canvas' || preferCanvas()) document.getElementById('canvas').getContext('2d');
+        })();
+        </script>''')
     print(f"{version}  {site}")
 
 

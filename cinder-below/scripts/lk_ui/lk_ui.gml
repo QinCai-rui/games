@@ -340,14 +340,15 @@ function lk_draw_hud() {
     lk_rect(228, 263, 333, 264, C_PANEL);
     if (_ready > 0) lk_rect(228, 263, 228 + floor(_ready * 105), 264, _skill_tint);
     if (return_flash_until > world_tick) {
-        lk_glow(384, 256, 10, C_GOLD, 1.2);
-        lk_diamond(354, 256, 3, C_MINT);
-        lk_text("RETURN x" + string(min(4, step_caught)), 363, 251, C_GOLD);
-    } else lk_text(pad >= 0 ? "B STEP" : "SHIFT STEP", 350, 251, step_wait > 0 ? C_MUTED : C_GOLD);
+        lk_glow(370, 256, 10, C_GOLD, 1.2);
+        lk_diamond(343, 256, 3, C_MINT);
+        lk_text("RETURN x" + string(min(4, step_caught)), 349, 251, C_GOLD);
+    } else lk_text(pad >= 0 ? "B: Dodge" : "SHIFT: Dodge", 340, 251, step_wait > 0 ? C_MUTED : C_GOLD);
     var _step_ready = clamp(1 - step_wait / 96, 0, 1);
-    lk_rect(350, 263, 468, 264, C_PANEL);
-    if (_step_ready > 0) lk_rect(350, 263, 350 + floor(_step_ready * 118), 264, C_GOLD);
-    lk_text_right(pad >= 0 ? "START" : "ESC", 468, 251, C_MUTED);
+    var _dodge_width = pad >= 0 ? 54 : 70;
+    lk_rect(340, 263, 340 + _dodge_width, 264, C_PANEL);
+    if (_step_ready > 0) lk_rect(340, 263, 340 + floor(_step_ready * _dodge_width), 264, C_GOLD);
+    lk_text_right(pad >= 0 ? "START: Pause" : "ESC: Pause", 476, 251, C_MUTED);
 
     if (boss_intro > 0) {
         var _tint = lk_theme_tint(floor_no);

@@ -9,8 +9,13 @@ function lk_bond_due() {
 
 function lk_lantern_reset() {
     lantern_wait = 0;
-    lantern_x = player.px - 15 * player.facing;
-    lantern_y = player.py - 10;
+    var _side = player.px < KEEP_LEFT + 48 ? 1 : (player.px > KEEP_RIGHT - 48 ? -1 : -player.facing);
+    lantern_angle = point_direction(0, 0, 34 * _side, player.py < KEEP_TOP + 30 ? 19 : -19);
+    lantern_x = player.px + lengthdir_x(39, lantern_angle);
+    lantern_y = player.py + lengthdir_y(39, lantern_angle);
+    lantern_vx = 0;
+    lantern_vy = 0;
+    lantern_rest = 0;
     lantern_flash = 0;
     lantern_proc_until = 0;
     lantern_volley = 0;
@@ -110,6 +115,8 @@ function lk_lantern_step_origin() {
     if (!cell.clear && player.bond != LK_BOND.None) {
         lantern_x = player.px;
         lantern_y = player.py;
+        lantern_vx = 0;
+        lantern_vy = 0;
         bond_until = world_tick + 120;
         bond_hits = [];
     }
@@ -191,14 +198,48 @@ function lk_lantern_swap() {
     }
 }
 
+function lk_lantern_drift() {
+    // Follow travel, not aim. Bank around the keeper instead of changing shoulders on every shot.
+    var _id = player.lantern;
+    var _beat = world_tick * (1.8 + .24 * _id) + 83 * _id;
+    if (abs(keeper_dx) + abs(keeper_dy) > .1) {
+        lantern_rest = 0;
+        var _trail = point_direction(0, 0, -keeper_dx, -keeper_dy) + (_id mod 2 == 0 ? 31 : -31);
+        lantern_angle += clamp(angle_difference(_trail, lantern_angle), -4, 4);
+    } else lantern_rest = min(60, lantern_rest + 1);
+
+    var _idle = lantern_rest / 60;
+    var _angle = lantern_angle + dsin(_beat) * (6 + 21 * _idle);
+    var _radius = 36 + 6 * _idle + 4 * dcos(_beat * .69);
+    var _tx = player.px + lengthdir_x(_radius, _angle);
+    var _ty = player.py + lengthdir_y(_radius, _angle) + 3 * dsin(_beat * 2);
+    // Steer away from the wall before the resting spot collapses onto the keeper.
+    if (_tx < KEEP_LEFT + 6 || _tx > KEEP_RIGHT - 6 || _ty < KEEP_TOP + 6 || _ty > KEEP_BOTTOM - 6) {
+        lantern_angle += clamp(angle_difference(point_direction(player.px, player.py, 240, KEEP_MID_Y), lantern_angle), -6, 6);
+    }
+    var _dx = lantern_x - player.px;
+    var _dy = lantern_y - player.py;
+    var _distance = sqrt(_dx * _dx + _dy * _dy);
+    var _push = max(0, 29 - _distance) * .095 / max(1, _distance);
+    var _spring = _id == LK_LANTERN.Moth ? .031 : .023;
+    lantern_vx = lantern_vx * .78 + (_tx - lantern_x) * _spring + _dx * _push;
+    lantern_vy = lantern_vy * .78 + (_ty - lantern_y) * _spring + _dy * _push;
+    var _speed = sqrt(sqr(lantern_vx) + sqr(lantern_vy));
+    var _limit = clamp(3.6 + (_distance - 60) * .06, 3.6, 8);
+    var _scale = min(1, _limit / max(.01, _speed));
+    lantern_vx *= _scale;
+    lantern_vy *= _scale;
+    lantern_x = clamp(lantern_x + lantern_vx, KEEP_LEFT + 4, KEEP_RIGHT - 4);
+    lantern_y = clamp(lantern_y + lantern_vy, KEEP_TOP + 4, KEEP_BOTTOM - 4);
+}
+
 function lk_lantern_follow() {
     if (player.lantern < 0) return;
     if (cell.clear) bond_until = 0;
     if (world_tick < bond_until) {
         if (player.bond == LK_BOND.Thread) lk_bond_sweep();
     } else {
-        lantern_x = lerp(lantern_x, clamp(player.px - player.facing * 15, KEEP_LEFT, KEEP_RIGHT), .17);
-        lantern_y = lerp(lantern_y, player.py - 10 + dsin(world_tick * 5) * 2, .19);
+        lk_lantern_drift();
     }
     lantern_flash = max(0, lantern_flash - 1);
     if (lantern_volley <= 0 || cell.clear) return;

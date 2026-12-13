@@ -9,6 +9,8 @@ function lk_display_start() {
     browser_view_width = 0;
     browser_view_height = 0;
     if (os_browser != browser_not_a_browser) {
+        // Canvas otherwise re-tints the font atlas for nearly every HUD label.
+        sprite_set_cache_size(spr_font, 32);
         lk_display_browser_resize();
     } else {
         // Leave room for the desktop and window decorations.
