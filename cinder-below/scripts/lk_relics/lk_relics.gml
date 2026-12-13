@@ -223,7 +223,7 @@ function lk_remember_weapon(_id) {
 }
 
 function lk_weapon_details(_id, _temper = 0, _in_run = false, _fit = LK_FIT.None) {
-    var _weapon = weapons[_id];
+    var _weapon = _fit == LK_FIT.None ? weapons[_id] : lk_attachment_weapon(_id, _fit);
     var _types = ["SHOT", "MELEE", "PIERCE", "BLAST", "BOUNCE", "CLOSE RANGE", "CHAIN", "RETURN",
         "POISON", "SHARD", "MORTAR", "ECHO", "ORBIT", "TURRET", "PHASE", "CHARGE BOLT", "SHOCK RING",
         "BEAM", "PULL", "STACKING POISON", "BURST", "WALL SPLIT", "CHARGE BEAM", "SLOW TRAIL",

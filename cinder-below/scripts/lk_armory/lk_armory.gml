@@ -207,9 +207,10 @@ function lk_attachment_cost(_id, _cost) {
     return _cost;
 }
 
-function lk_attachment_weapon(_id) {
+function lk_attachment_weapon(_id, _preview_fit = undefined) {
     var _base = weapons[_id];
-    var _fit = lk_fitted_attachment(_id);
+    var _preview = !is_undefined(_preview_fit);
+    var _fit = _preview ? _preview_fit : lk_fitted_attachment(_id);
     var _stats = {name: _base.name, damage: _base.damage, delay: _base.delay, cost: _base.cost,
         speed: _base.speed, count: _base.count, spread: _base.spread, color: _base.color, kind: _base.kind};
     switch (_fit) {
@@ -226,10 +227,10 @@ function lk_attachment_weapon(_id) {
         case LK_FIT.Rebound: _stats.speed *= .85; break;
         case LK_FIT.Edge: _stats.delay *= 1.20; break;
         case LK_FIT.Hot:
-            if (armory_heat[player.slot] >= 3 && armory_heat_until[player.slot] > world_tick) _stats.damage *= 1.35;
+            if (!_preview && armory_heat[player.slot] >= 3 && armory_heat_until[player.slot] > world_tick) _stats.damage *= 1.35;
             break;
     }
-    if (!is_undefined(armory_source)) _stats.damage *= armory_source.scale;
+    if (!_preview && !is_undefined(armory_source)) _stats.damage *= armory_source.scale;
     return _stats;
 }
 

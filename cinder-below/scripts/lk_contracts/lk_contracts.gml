@@ -224,6 +224,7 @@ function lk_load_checkpoint() {
     use_alt_loadout = player.alt_kit;
     fire_release_required = fire_held;
     if (!variable_struct_exists(player, "lantern")) player.lantern = -1;
+    if (!variable_struct_exists(player, "bond")) player.bond = LK_BOND.None;
     if (!variable_struct_exists(player, "ward")) player.ward = 0;
     if (!variable_struct_exists(player, "breaker_echo_radius")) player.breaker_echo_radius = 0;
     if (_saved.version == 1) {

@@ -84,7 +84,9 @@ Examine three inscriptions in Root Gates to open the Buried Archive for 9 gold a
 
 After your first combat clear, choose one of two living lanterns for the rest of the run. Use **A/D**, the arrows or the D-pad, then **E**, **Enter** or controller **A**, or click a card. The run seed fixes the pair, including in Daily. Continuing a saved run keeps your choice or shows the same offer if you haven't chosen yet.
 
-Lanterns grow automatically at depths **3** and **6**. The three values below are the starting effect and its two upgrades. A halo and a name beside the skill bar signal an activation. The recap counts each activation once, not each shard, bolt or target. Pause with the pointer off your gear to check your lantern.
+After the first guardian, choose a bond. Each Cinderstep plants your lantern for two seconds at the spot you left. **Sun Thread** lets you sweep a line through a pack, slowing each enemy and dealing 9 damage once per placement. **Echo Post** fires a piercing bolt from that spot when you attack, for 4 damage up to once every 0.4 seconds. Step past a pillar to fire from both sides.
+
+Lanterns grow automatically at depths **3** and **6**. Each upgrade adds 3 damage to Sun Thread or 1 to Echo Post. The three values below are the starting effect and its two upgrades. A halo and a name beside the skill bar signal an activation. The recap counts each activation once, not each shard, bolt or target. Pause with the pointer off your gear to check your lantern.
 
 - **Bellfin:** Catch a shot with Cinderstep to send out **8 / 10 / 12** piercing shards in a circle and recover that much extra energy. Triggers once per step.
 - **Kiln Fox:** Step through a pack to leave a flame behind. After 0.4 seconds it bursts for **7 / 10 / 13** damage within 38 pixels of your starting point.

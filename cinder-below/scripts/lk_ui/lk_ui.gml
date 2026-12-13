@@ -395,13 +395,21 @@ function lk_draw_hud() {
     if (!is_undefined(_action)) {
         var _text = (pad >= 0 ? "A" : "E") + "  " + _action.label;
         var _detail = variable_struct_exists(_action, "detail") ? _action.detail : "";
-        var _w = max(string_length(_text), string_length(_detail)) * 6 + 14;
-        var _height = _detail == "" ? 12 : 24;
+        var _compare = "";
+        if (_action.kind == "weapon") {
+            var _slot = player.slot;
+            var _old = player.arms[_slot];
+            _compare = "OUT: " + weapons[_old].name + "  " + lk_weapon_details(_old, player.temper[_slot], true, player.attachments[_slot]);
+            _detail = "IN: " + _detail + "  / " + lk_relay_name(_action.target.value);
+        }
+        var _w = max(string_length(_text), string_length(_detail), string_length(_compare)) * 6 + 14;
+        var _height = _compare != "" ? 36 : (_detail == "" ? 12 : 24);
         var _x = clamp(round(player.px), _w / 2 + 9, 471 - _w / 2);
         var _y = clamp(round(player.py) + 8, 57, (_tour == "" ? 241 : 230) - _height);
         lk_rect(_x - _w / 2, _y, _x + _w / 2, _y + _height, C_INK);
         lk_text_center(_text, _x, _y + 1, C_GOLD);
         if (_detail != "") lk_text_center(_detail, _x, _y + 12, C_PAPER);
+        if (_compare != "") lk_text_center(_compare, _x, _y + 23, C_MUTED);
     } else if (cell.clear && mode == LK_MODE.Play) lk_draw_route_hint();
     if (_tour != "") lk_draw_tour(_tour);
     if (!variable_struct_exists(player, "tour") && cell.kind == LK_ROOM.Landing && depth_no == 0 && world_tick < 520) {

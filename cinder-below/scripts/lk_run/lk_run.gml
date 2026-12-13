@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.15.0+dev"
+#macro LK_VERSION "1.16.0+dev"
 
 function lk_input() {
     pad = -1;
@@ -269,7 +269,7 @@ function lk_begin_run(_retry = false) {
         regen: 0, hurt: 0, ward: 0, breaker_echo_radius: 0, fire_wait: 0, kick: 0, facing: 1, aim: 0, moving: false,
         skill_wait: 0, skill_time: 0, guard: 0, skill_anim: 0, target: undefined, dash_time: 0, dash_x: 0, dash_y: 0,
         arms: [_arms[0], _arms[1]], alt_kit: _arms[0] != _hero.arms[0], slot: 0, coins: 0, lantern: -1,
-        shots_returned: 0, lantern_uses: 0,
+        shots_returned: 0, lantern_uses: 0, bond: LK_BOND.None,
         damage_scale: 1, haste: 1, move_pace: _hero.speed,
         relics: array_create(array_length(relic_catalog), 0), knot_spent: false,
         temper: [0, 0], boons: [], tide: 0, fury: 0, traits: [false, false, false],

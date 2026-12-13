@@ -1,5 +1,11 @@
 // Keep the companion and activation total on the keeper; motion and cooldowns are room-local.
 enum LK_LANTERN { Bellfin, Fox, Moth, Beetle }
+enum LK_BOND { None, Thread, Echo }
+
+function lk_bond_due() {
+    return player.bond == LK_BOND.None && player.lantern >= 0
+        && (lk_run_depth() > 1 || (cell.kind == LK_ROOM.Boss && cell.clear));
+}
 
 function lk_lantern_reset() {
     lantern_wait = 0;
@@ -10,6 +16,9 @@ function lk_lantern_reset() {
     lantern_volley = 0;
     lantern_armed = false;
     lantern_ready_at = 0;
+    bond_until = 0;
+    bond_next = 0;
+    bond_hits = [];
 }
 
 function lk_lantern_proc() {
@@ -19,7 +28,7 @@ function lk_lantern_proc() {
 }
 
 function lk_lantern_offer() {
-    if (player.lantern >= 0 || !cell.clear || rooms_cleared == 0) return false;
+    if (!cell.clear || rooms_cleared == 0 || (player.lantern >= 0 && !lk_bond_due())) return false;
     // Let rewards fly in, but don't allow movement, interactions or a door transition.
     if (lantern_wait > 0) {
         lantern_wait--;
@@ -30,7 +39,7 @@ function lk_lantern_offer() {
     // Twelve ordered pairs; no roll or saved offer needed, including on Daily.
     var _first = run_seed mod 4;
     var _offset = 1 + (run_seed div 4) mod 3;
-    lantern_options = [_first, (_first + _offset) mod 4];
+    lantern_options = player.lantern >= 0 ? [LK_BOND.Thread, LK_BOND.Echo] : [_first, (_first + _offset) mod 4];
     selected = 0;
     mode = LK_MODE.Lantern;
     return true;
@@ -61,10 +70,15 @@ function lk_lantern_choose() {
     }
     if (!_take) return;
     pointer_fire_blocked = pointer_fire;
-    player.lantern = lantern_options[selected];
+    if (player.lantern < 0) {
+        player.lantern = lantern_options[selected];
+        banner = lanterns[player.lantern].name + " JOINS YOU";
+    } else {
+        player.bond = lantern_options[selected];
+        banner = lk_bond_name(player.bond);
+    }
     lk_lantern_reset();
     lantern_flash = 15;
-    banner = lanterns[player.lantern].name + " JOINS YOU";
     banner_time = 90;
     mode = LK_MODE.Play;
     lk_sound(snd_wick);
@@ -92,10 +106,51 @@ function lk_lantern_catch() {
 }
 
 function lk_lantern_step_origin() {
+    if (!cell.clear && player.bond != LK_BOND.None) {
+        lantern_x = player.px;
+        lantern_y = player.py;
+        bond_until = world_tick + 120;
+        bond_hits = [];
+    }
     if (player.lantern != LK_LANTERN.Fox || cell.clear) return;
     // The friendly starfall field telegraphs once and bursts once.
     lk_field(player.px, player.py, 1, 24, lk_lantern_power(player.lantern), 38, C_GOLD);
     lk_lantern_proc();
+}
+
+function lk_bond_name(_bond) {
+    return _bond == LK_BOND.Thread ? "SUN THREAD" : "ECHO POST";
+}
+
+// Sweep the thread across a pack. Each enemy can be cut once per placement.
+function lk_bond_sweep() {
+    var _dx = player.px - lantern_x;
+    var _dy = player.py - lantern_y;
+    var _len = sqr(_dx) + sqr(_dy);
+    if (_len < 64) return;
+    for (var _i = 0; _i < array_length(enemies); _i++) {
+        var _e = enemies[_i];
+        if (!_e.alive || _e.emerge > 9 || array_contains(bond_hits, _e)) continue;
+        var _t = clamp(((_e.px - lantern_x) * _dx + (_e.py - lantern_y) * _dy) / _len, 0, 1);
+        if (point_distance(_e.px, _e.py, lantern_x + _t * _dx, lantern_y + _t * _dy) > _e.radius + 2) continue;
+        array_push(bond_hits, _e);
+        lk_slow_enemy(_e, 60);
+        lk_enemy_damage(_e, 9 + 3 * lk_lantern_growth(), point_direction(lantern_x, lantern_y, _e.px, _e.py), true);
+        lk_ring(_e.px, _e.py, C_GOLD, 14, 12);
+        if (array_length(bond_hits) == 1) lk_sound(snd_wick, 1.5);
+    }
+}
+
+// A pin behind cover gives a second angle, not another copy of every pellet.
+function lk_bond_echo() {
+    if (player.bond != LK_BOND.Echo || cell.clear || world_tick >= bond_until || world_tick < bond_next) return;
+    var _target = lk_lantern_target(lantern_x, lantern_y, 480);
+    if (is_undefined(_target)) return;
+    var _angle = point_direction(lantern_x, lantern_y, _target.px, _target.py);
+    var _echo = lk_shot(true, lantern_x, lantern_y, _angle, 6, 4 + lk_lantern_growth(), C_LILAC, LK_SHOT.Relay);
+    _echo.pierce = 1;
+    bond_next = world_tick + 24;
+    lantern_flash = 6;
 }
 
 function lk_lantern_target(_x, _y, _range, _skip = undefined) {
@@ -136,8 +191,13 @@ function lk_lantern_swap() {
 
 function lk_lantern_follow() {
     if (player.lantern < 0) return;
-    lantern_x = lerp(lantern_x, clamp(player.px - player.facing * 15, KEEP_LEFT, KEEP_RIGHT), .17);
-    lantern_y = lerp(lantern_y, player.py - 10 + dsin(world_tick * 5) * 2, .19);
+    if (cell.clear) bond_until = 0;
+    if (world_tick < bond_until) {
+        if (player.bond == LK_BOND.Thread) lk_bond_sweep();
+    } else {
+        lantern_x = lerp(lantern_x, clamp(player.px - player.facing * 15, KEEP_LEFT, KEEP_RIGHT), .17);
+        lantern_y = lerp(lantern_y, player.py - 10 + dsin(world_tick * 5) * 2, .19);
+    }
     lantern_flash = max(0, lantern_flash - 1);
     if (lantern_volley <= 0 || cell.clear) return;
     lantern_volley--;
@@ -174,19 +234,21 @@ function lk_lantern_reminder() {
     var _item = lanterns[player.lantern];
     var _growth = lk_lantern_growth();
     var _next = _growth == 2 ? "MAX" : "GROWS AT DEPTH " + (_growth == 0 ? "3" : "6");
+    if (player.bond != LK_BOND.None) _next = lk_bond_name(player.bond);
     lk_text_center(_item.name + "  /  " + _next, 313, 198, _item.tint);
     lk_draw_text_lines(lk_lantern_lines(player.lantern), 313, 211, C_PAPER);
 }
 
 function lk_lantern_cards() {
+    var _bond = player.lantern >= 0;
     lk_rect(58, 10, 422, 47, C_INK);
-    lk_text_center("LIGHT THE LANTERN", 240, 15, C_GOLD, true);
+    lk_text_center(_bond ? "BIND THE FLAME" : "LIGHT THE LANTERN", 240, 15, C_GOLD, true);
     lk_ornament(68, 22, 148, C_GOLD);
     lk_ornament(332, 22, 412, C_GOLD);
-    lk_text_center("CHOOSE ONE COMPANION FOR THIS RUN", 240, 34, C_PAPER);
+    lk_text_center(_bond ? "STEP TO PLANT YOUR LANTERN FOR 2 SECONDS" : "CHOOSE ONE COMPANION FOR THIS RUN", 240, 34, C_PAPER);
     for (var _i = 0; _i < 2; _i++) {
-        var _id = lantern_options[_i];
-        var _tint = lanterns[_id].tint;
+        var _id = _bond ? player.lantern : lantern_options[_i];
+        var _tint = _bond ? (_i == 0 ? C_GOLD : C_LILAC) : lanterns[_id].tint;
         var _x = lk_lantern_center(_i);
         var _hot = selected == _i;
         var _left = _x - LK_LANTERN_HALF;
@@ -206,14 +268,30 @@ function lk_lantern_cards() {
             lk_diamond(_sx, 123 - (_spark div 3) mod 54, 1 + (_j mod 3 == 0), _tint);
         }
         draw_set_alpha(1);
-        lk_lantern_sprite(_id, _x, 95 + round(dsin(tick * 4 + _i * 90) * 2), true);
-        lk_text_center(lanterns[_id].name, _x, 137, _tint, true);
+        if (_bond) {
+            var _arc = round(dsin(tick * 3) * 23);
+            if (_i == 0) {
+                lk_line(_x - 34, 96, _x + 48, 96 + _arc, C_GOLD);
+                lk_diamond(_x + 48, 96 + _arc, 6, C_GOLD);
+                lk_diamond(_x + 48, 96 + _arc, 3, C_PAPER);
+            } else {
+                for (var _k = 0; _k < 3; _k++) {
+                    var _sx = _x - 12 + (tick * 2 + 28 * _k) mod 84;
+                    lk_line(_sx - 8, 96, _sx, 96, _tint);
+                    lk_diamond(_sx, 96, 3, C_PAPER);
+                }
+            }
+        }
+        lk_lantern_sprite(_id, _x - (_bond ? 34 : 0), 95 + round(dsin(tick * 4 + _i * 90) * 2), true);
+        lk_text_center(_bond ? lk_bond_name(lantern_options[_i]) : lanterns[_id].name, _x, 137, _tint, true);
         lk_ornament(_x - 55, 155, _x + 55, _hot ? _tint : C_EDGE);
         var _lines = lk_lantern_lines(_id);
+        if (_bond) _lines = _i == 0 ? ["SWEEP THE TETHER THROUGH", "FOES TO SLOW AND CUT EACH", "ONCE FOR " + string(9 + 3 * lk_lantern_growth()) + " DAMAGE."]
+            : ["FIRE TO MAKE YOUR LANTERN", "PIERCE FROM A SECOND ANGLE.", string(4 + lk_lantern_growth()) + " DAMAGE / 0.4S RECHARGE"];
         for (var _j = 0; _j < 3; _j++) lk_text_center(_lines[_j], _x, 162 + _j * 13, C_PAPER);
     }
     lk_rect(82, 219, 398, 255, C_INK);
-    lk_text_center("GROWS AT DEPTHS 3 AND 6", 240, 222, C_MUTED);
+    lk_text_center(_bond ? "KEEP YOUR COMPANION AND ADD ONE POWER" : "GROWS AT DEPTHS 3 AND 6", 240, 222, C_MUTED);
     lk_text_center(pad >= 0 ? "D-PAD  SELECT      A  LIGHT" : "A / D  SELECT     ENTER / E  LIGHT     OR CLICK", 240, 240, C_GOLD);
 }
 
@@ -319,6 +397,20 @@ function lk_lantern_draw(_xx, _yy) {
     var _y = round(lantern_y + _yy) - 5;
     var _tint = lanterns[player.lantern].tint;
     var _flare = lantern_flash / 12;
+    if (world_tick < bond_until && !cell.clear) {
+        var _thread = player.bond == LK_BOND.Thread;
+        var _color = _thread ? C_GOLD : C_LILAC;
+        var _px = player.px + _xx;
+        var _py = player.py + _yy - 5;
+        if (_thread) lk_line(_x, _y, _px, _py, _color);
+        for (var _i = 0; _i < 6; _i++) {
+            var _t = ((bond_until - world_tick + _i * 20) mod 120) / 120;
+            lk_diamond(lerp(_x, _px, _t), lerp(_y, _py, _t), 1, _thread ? C_PAPER : _color);
+        }
+        for (var _i = 0; _i < ceil((bond_until - world_tick) / 15); _i++) {
+            lk_diamond(_x + lengthdir_x(10, _i * 45), _y + lengthdir_y(10, _i * 45), 1, _color);
+        }
+    }
     if (lantern_proc_until > world_tick) {
         var _fade = (lantern_proc_until - world_tick) / 30;
         var _radius = round(25 - _fade * 15);

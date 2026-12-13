@@ -278,7 +278,7 @@ function lk_finish_wave() {
     auto_fire_blocked = auto_fire_held;
     lk_tour_clear();
     rooms_cleared += 1;
-    if (player.lantern < 0) lantern_wait = 30;
+    if (player.lantern < 0 || lk_bond_due()) lantern_wait = 30;
     var _energy = lk_has_modifier(LK_OMEN.EmptyStores) ? 7 : 11;
     if (_energy == 11 && run_contract == LK_CONTRACT.Delve && player.energy > player.max_energy * .5) _energy = 6;
     player.energy = min(player.max_energy, player.energy + _energy + lk_relic_rank(LK_RELIC.Canteen) * 6);
@@ -552,6 +552,7 @@ function lk_fire() {
     lk_armory_begin_attack(_id);
     lk_fire_weapon(_id);
     armory_source = undefined;
+    lk_bond_echo();
     if (_keep_charge) player.charged_shot = true;
 }
 
