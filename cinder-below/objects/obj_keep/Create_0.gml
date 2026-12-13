@@ -5,10 +5,18 @@ mode = LK_MODE.Title;
 hero_id = 0;
 tick = 0;
 world_tick = 0;
+auto_fire_blocked = false;
+pointer_fire_blocked = false;
+fire_release_required = false;
 muted = false;
+music_tracks = [snd_music, snd_cinder, snd_hollow, snd_glassfen, snd_reliquary];
+music_layers = [snd_pulse_moss, snd_pulse_cinder, snd_pulse_hollow, snd_pulse_glassfen, snd_pulse_reliquary];
 music_voices = [];
 music_gain = .82;
 music_fade_in = 0;
+sfx_hit_at = -4;
+sfx_kill_at = -4;
+sfx_coin_at = -4;
 weapons = lk_weapons();
 fittings = lk_fittings();
 fusion_recipes = lk_fusion_recipes();
@@ -44,11 +52,11 @@ boons = [
     {name: "IRON BARK", short: "BARK", note: "+2 MAX ARMOR. REFILL ARMOR.", max_rank: 3, tint: C_TEAL},
     {name: "BLOODROOT", short: "BLOOD", note: "+2 MAX HEALTH. HEAL 3.", max_rank: 3, tint: C_PINK},
     {name: "COAL HEART", short: "COAL", note: "+20% WEAPON DAMAGE.", max_rank: 3, tint: C_GOLD},
-    {name: "QUICKEN", short: "QUICK", note: "SHOOT AND RECAST SKILLS FASTER.", max_rank: 3, tint: C_LILAC},
+    {name: "QUICKEN", short: "QUICK", note: "+20% ATTACK AND SKILL RECHARGE SPEED.", max_rank: 3, tint: C_LILAC},
     {name: "DEEP CELL", short: "CELL", note: "+30 MAX ENERGY. REFILL ENERGY.", max_rank: 3, tint: C_BLUE},
     {name: "FLEETFOOT", short: "FLEET", note: "+15% MOVEMENT SPEED.", max_rank: 3, tint: C_MINT},
     {name: "WARM CHAMBER", short: "WARM", note: "YOUR SKILL MAKES THE NEXT ATTACK FREE.", max_rank: 1, tint: C_GOLD},
-    {name: "EDGEGUARD", short: "EDGE", note: "CUT BULLETS WITH MELEE TO RESTORE ENERGY.", max_rank: 1, tint: C_TEAL},
+    {name: "EDGEGUARD", short: "EDGE", note: "CUT BULLETS WITH MELEE TO RESTORE 3 ENERGY.", max_rank: 1, tint: C_TEAL},
     {name: "VOLLEY RHYTHM", short: "VOLLEY", note: "EVERY SIXTH RANGED ATTACK FIRES EXTRA SHOTS.", max_rank: 1, tint: C_LILAC},
     {name: "CINDER FOCUS", short: "FOCUS", note: "WEAPONS COST 1 LESS ENERGY. MINIMUM 1.",
         upgrade: "WEAPONS COST 2 LESS ENERGY. MINIMUM 1.", max_rank: 2, tint: C_BLUE},
@@ -56,14 +64,15 @@ boons = [
         upgrade: "HEAL 1 HP EVERY THREE COMBAT CLEARS.", max_rank: 2, tint: C_MINT},
     {name: "STILL WICK", short: "WICK", note: "KEEPER SKILL COOLDOWN IS 12% SHORTER.",
         upgrade: "KEEPER SKILL COOLDOWN IS 24% SHORTER.", max_rank: 2, tint: C_TEAL},
-    {name: "AFTERSTROKE", short: "AFTER", note: "A MELEE HIT BOOSTS YOUR NEXT RANGED ATTACK.", max_rank: 1, tint: C_PINK},
-    {name: "KINDLED STEP", short: "STEP", note: "MOVEMENT IN COMBAT CHARGES YOUR NEXT ATTACK.", max_rank: 1, tint: C_GOLD},
+    {name: "AFTERSTROKE", short: "AFTER", note: "AFTER A MELEE HIT, FIRE WITHIN 1.6S FOR +24% DAMAGE.", max_rank: 1, tint: C_PINK},
+    {name: "KINDLED STEP", short: "STEP", note: "MOVE 110 PX IN COMBAT FOR +24% DAMAGE ON YOUR NEXT ATTACK.", max_rank: 1, tint: C_GOLD},
     {name: "CROSSDRAFT", short: "DRAFT", note: "SHOTS FROM THE SIDE OR REAR PUSH ENEMIES FARTHER.", max_rank: 1, tint: C_TEAL},
-    {name: "GUARDFALL", short: "GUARD", note: "CUT PROJECTILES TO BOOST YOUR NEXT ATTACK.", max_rank: 1, tint: C_MINT},
+    {name: "GUARDFALL", short: "GUARD", note: "CUT A BULLET, THEN ATTACK WITHIN 1.8S FOR +28% DAMAGE.", max_rank: 1, tint: C_MINT},
     {name: "PILGRIM'S WICK", short: "WICK", note: "THE FIRST NEW FIGHT EACH STAGE RESTORES 12 ENERGY.", max_rank: 1, tint: C_BLUE}
 ];
 selected = 0;
 relic_catalog = lk_relic_catalog();
+lanterns = lk_lantern_catalog();
 weapon_found = array_create(array_length(weapons), false);
 relic_found = array_create(array_length(relic_catalog), false);
 contracts = lk_contract_list();
@@ -84,6 +93,8 @@ ini_open("lantern_keep.ini");
 best_floor = ini_read_real("runs", "best_depth", 0);
 wins = ini_read_real("runs", "expanded_wins", 0);
 muted = ini_read_real("settings", "muted", 0) != 0;
+music_level = clamp(round(ini_read_real("settings", "music_level", 4)), 0, 4);
+sfx_level = clamp(round(ini_read_real("settings", "sfx_level", 4)), 0, 4);
 integer_scaling = ini_read_real("settings", "integer_scaling", 0) != 0;
 runs_started = ini_read_real("runs", "started", 0);
 tour_next_run = ini_read_real("settings", "tour", runs_started == 0) != 0;

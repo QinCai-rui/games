@@ -358,8 +358,20 @@
     },
     {
       "id": {
+        "name": "spr_inlays",
+        "path": "sprites/spr_inlays/spr_inlays.yy"
+      }
+    },
+    {
+      "id": {
         "name": "lk_relics",
         "path": "scripts/lk_relics/lk_relics.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "lk_lantern",
+        "path": "scripts/lk_lantern/lk_lantern.yy"
       }
     },
     {
@@ -426,6 +438,42 @@
       "id": {
         "name": "snd_reliquary",
         "path": "sounds/snd_reliquary/snd_reliquary.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_pulse_moss",
+        "path": "sounds/snd_pulse_moss/snd_pulse_moss.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_pulse_cinder",
+        "path": "sounds/snd_pulse_cinder/snd_pulse_cinder.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_pulse_hollow",
+        "path": "sounds/snd_pulse_hollow/snd_pulse_hollow.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_pulse_glassfen",
+        "path": "sounds/snd_pulse_glassfen/snd_pulse_glassfen.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_pulse_reliquary",
+        "path": "sounds/snd_pulse_reliquary/snd_pulse_reliquary.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_catch",
+        "path": "sounds/snd_catch/snd_catch.yy"
       }
     },
     {

@@ -36,7 +36,7 @@ function lk_lane_step(_lane, _age) {
         var _projection = ((player.px - _lane.px) * _dx + (player.py - _lane.py) * _dy);
         var _t = clamp(_projection / max(1, _dx * _dx + _dy * _dy), 0, 1);
         if (point_distance(player.px, player.py, _lane.px + _t * _dx, _lane.py + _t * _dy) <= _lane.radius) {
-            lk_player_hurt(_lane.power);
+            lk_player_hurt(_lane.power, "CROSSFIRE LANE");
         }
     }
     return true;
@@ -68,7 +68,9 @@ function lk_field_step(_field) {
     }
     if (_age mod 27 != 0) return true;
     if (_field.hostile) {
-        if (point_distance(player.px, player.py, _field.px, _field.py) < _field.radius + 3) lk_player_hurt(_field.power);
+        if (point_distance(player.px, player.py, _field.px, _field.py) < _field.radius + 3) {
+            lk_player_hurt(_field.power, "GROUND BLAST");
+        }
         return true;
     }
     for (var _i = 0; _i < array_length(enemies); _i++) {
@@ -329,7 +331,10 @@ function lk_champion_step(_e, _toward, _range) {
                 } else if (_move == 1) {
                     lk_enemy_burst(_e, 7, _e.angle, 15, 2.61, C_PINK);
                 } else if (_move == 2) {
-                    lk_bomb_trail(_e.angle, 3, 18, C_TEAL);
+                    // Cut across the keeper's path once, leaving space between the staggered roots.
+                    var _speed = point_distance(0, 0, keeper_dx, keeper_dy);
+                    var _heading = _speed > .1 ? point_direction(0, 0, keeper_dx, keeper_dy) : _e.angle;
+                    lk_bomb_trail(_heading + 90, 3, 16, C_TEAL, 32, min(28, 52 / max(.1, _speed)));
                 } else {
                     // Leave gaps between the marked eruptions so players can step through.
                     for (var _i = 0; _i < 6; _i++) {

@@ -1,13 +1,13 @@
 enum LK_SHOT { Pellet, Blade, Pierce, Blast, Ricochet, Buckshot, Chain, Disc, Vial, Star, Mortar, Echo, Orbit, Beacon, Wraith,
-    Nail, Bell, Thread, Hook, Seep, Choir, Split, Ember, Silt, Lens, Winter, Ash, Briar, Crown, ThornSeed, WispStar }
+    Nail, Bell, Thread, Hook, Seep, Choir, Split, Ember, Silt, Lens, Winter, Ash, Briar, Crown, ThornSeed, WispStar, Relay }
 
 #macro LK_ARMOR_FIRST_REPAIR 300
 #macro LK_ARMOR_FOLLOWUP 180
 #macro LK_CHARGE_SPEED 5.2
 #macro LK_CHARGE_STEPS 32
 #macro LK_SENTRY_SHOT_SPEED 5.4
-#macro LK_GUARDIAN_MIN_STEPS 1800
-#macro LK_GUARDIAN_OPENING .10
+#macro LK_GUARDIAN_RECOVERY 90
+#macro LK_GUARDIAN_OPENING .16
 
 function lk_weapons() {
     return [
@@ -255,19 +255,26 @@ function lk_spawn_wave() {
 }
 
 function lk_finish_wave() {
-    if (cell.clear || wave_wait >= 0 || seals_left > 0) return;
-    if (wave == 1 && !lk_standard_contract() && lk_moss_reinforcements() && array_length(enemies) <= 1) {
-        wave_wait = 18;
-        return;
+    if (mode != LK_MODE.Play || cell.clear || wave_wait >= 0 || seals_left > 0) return;
+    var _early = wave == 1 && !lk_standard_contract() && lk_moss_reinforcements();
+    if (array_length(enemies) > (_early ? 1 : 0)) return;
+    relay_until = 0;
+    relay_loaded = false;
+    if (!is_undefined(wall_volley)) {
+        // An interrupted windup doesn't spend the event. Retell it on the new wave's wall.
+        wall_volley = undefined;
+        banner_time = 0;
+        hazard_wait = 45;
     }
-    if (array_length(enemies) > 0) return;
     if (wave < wave_count) {
-        wave_wait = 50;
+        wave_wait = _early ? 18 : 50;
         return;
     }
     cell.clear = true;
+    auto_fire_blocked = auto_fire_held;
     lk_tour_clear();
     rooms_cleared += 1;
+    if (player.lantern < 0) lantern_wait = 30;
     var _energy = lk_has_modifier(LK_OMEN.EmptyStores) ? 7 : 11;
     if (_energy == 11 && run_contract == LK_CONTRACT.Delve && player.energy > player.max_energy * .5) _energy = 6;
     player.energy = min(player.max_energy, player.energy + _energy + lk_relic_rank(LK_RELIC.Canteen) * 6);
@@ -388,25 +395,24 @@ function lk_shot(_friendly, _x, _y, _angle, _speed, _power, _color, _kind = 0) {
 // moving to cover or shooting an escort gives the opening time to recover.
 function lk_guardian_open_health(_e) {
     var _capacity = _e.max_hp * LK_GUARDIAN_OPENING;
-    // The maximum recovery rate is the initially protected HP divided by 30 seconds.
-    var _recovery_steps = LK_GUARDIAN_MIN_STEPS * LK_GUARDIAN_OPENING / (1 - LK_GUARDIAN_OPENING);
+    var _recovery_steps = LK_GUARDIAN_RECOVERY;
     return _capacity - (_capacity - _e.open_health) * exp(-(world_tick - _e.last_impact) / _recovery_steps);
 }
 
 function lk_guardian_impact(_e, _power) {
     var _open = lk_guardian_open_health(_e);
     var _capacity = _e.max_hp * LK_GUARDIAN_OPENING;
-    // Pellets landing together close as much of the opening as one hit of their combined power.
-    _e.open_health = _open * exp(-(_power * 1.25) / _capacity);
+    var _spent = _open * (1 - exp(-_power / _capacity));
+    _e.open_health = _open - _spent;
     _e.last_impact = world_tick;
-    _e.chip_damage += _open - _e.open_health;
+    _e.chip_damage += _power * .25 + _spent * .75;
     var _whole = floor(_e.chip_damage);
     _e.chip_damage -= _whole;
     return _whole;
 }
 
 function lk_enemy_damage(_enemy, _power, _angle, _quiet = false) {
-    if (!_enemy.alive || _enemy.emerge > 9) return;
+    if (mode != LK_MODE.Play || !_enemy.alive || _enemy.emerge > 9) return;
     var _hit_damage = _power;
     if (_enemy.kind == LK_ENEMY.Boss) {
         if (lk_ram_shell(_enemy)) {
@@ -498,15 +504,22 @@ function lk_weapon_cost(_id) {
 function lk_active_weapon() {
     var _id = player.arms[player.slot];
     // A keeper can always finish a locked room, even with two empty weapons.
-    return !player.charged_shot && lk_weapon_cost(_id) > player.energy ? 0 : _id;
+    return !player.charged_shot && !relay_loaded && lk_weapon_cost(_id) > player.energy ? 0 : _id;
 }
 
 function lk_fire() {
     lk_tour_record(LK_TOUR.Fire);
     var _id = lk_active_weapon();
+    // Borrow the free-shot path only on release. Keep a banked Warm Chamber charge.
+    var _keep_charge = relay_loaded && player.charged_shot;
+    if (relay_loaded) {
+        lk_relay_fire();
+        player.charged_shot = true;
+    }
     lk_armory_begin_attack(_id);
     lk_fire_weapon(_id);
     armory_source = undefined;
+    if (_keep_charge) player.charged_shot = true;
 }
 
 function lk_fire_weapon(_id) {
@@ -544,8 +557,11 @@ function lk_fire_weapon(_id) {
         }
         lk_field(player.px + lengthdir_x(_distance, _direction), player.py + lengthdir_y(_distance, _direction),
             2, 10, _power, _id == LK_ARM.Spark ? 83 : 120, _w.color, false, _direction, _id);
-        if (player.skill_time > 0 && !_deploy) lk_field(player.px + lengthdir_x(26, _direction + 42),
-            player.py + lengthdir_y(26, _direction + 42), 2, 16, _power, 120, C_TEAL);
+        if (player.skill_time > 0 && !_deploy) {
+            var _extra = lk_field(player.px + lengthdir_x(26, _direction + 42),
+                player.py + lengthdir_y(26, _direction + 42), 2, 16, _power, 120, C_TEAL);
+            _extra.secondary = true;
+        }
         lk_sound(snd_wick);
         return;
     }
@@ -620,7 +636,10 @@ function lk_fire_weapon(_id) {
         var _bolt = lk_shot(true, player.px, player.py, _angle, _speed, _power, _w.color, _projectile_kind);
         if (_id == LK_ARM.Nail) _bolt.pierce += floor(_charge * 4);
     }
-    if (player.skill_time > 0) lk_shot(true, player.px, player.py, _direction + random_range(-6, 6), _speed * .95, _power, C_TEAL, _projectile_kind);
+    if (player.skill_time > 0) {
+        var _extra = lk_shot(true, player.px, player.py, _direction + random_range(-6, 6), _speed * .95, _power, C_TEAL, _projectile_kind);
+        _extra.secondary = true;
+    }
     if (_id == LK_ARM.Ash) {
         lk_field(player.px, player.py, LK_FORGED_FIELD.Burst, 16, max(1, ceil(_power * .67)), 3, _w.color, false, _direction);
     } else if (_id == LK_ARM.Choir) {
@@ -631,7 +650,8 @@ function lk_fire_weapon(_id) {
         player.fire_number += 1;
         if (player.traits[2] && player.fire_number mod 6 == 0) {
             for (var _i = -1; _i <= 1; _i += 2) {
-                lk_shot(true, player.px, player.py, _direction + _i * 15, 6.85, max(2, ceil(_power * .61)), C_LILAC);
+                var _extra = lk_shot(true, player.px, player.py, _direction + _i * 15, 6.85, max(2, ceil(_power * .61)), C_LILAC);
+                _extra.secondary = true;
             }
         }
     }
@@ -652,6 +672,10 @@ function lk_skill_cooldown() {
 
 function lk_use_skill() {
     if (player.skill_wait > 0) return;
+    if (player.lantern == LK_LANTERN.Beetle && !cell.clear) {
+        lantern_volley = 180;
+        lantern_fired = false;
+    }
     lk_tour_record(LK_TOUR.Skill);
     player.skill_wait = lk_skill_cooldown();
     player.skill_anim = 19;
@@ -745,7 +769,7 @@ function lk_armor_step() {
     }
 }
 
-function lk_player_hurt(_power) {
+function lk_player_hurt(_power, _cause) {
     if (player.hurt > 0 || player.dash_time > 0 || mode != LK_MODE.Play) return false;
     if (cell.kind == LK_ROOM.Duel && !cell.clear) _power += 1;
     if (cell.kind == LK_ROOM.Boss && !cell.clear) guardian_hits += 1;
@@ -796,10 +820,7 @@ function lk_player_hurt(_power) {
             lk_nova();
             lk_sound(snd_revive);
         } else {
-            mode = LK_MODE.Dead;
-            total_kills += kills;
-            lk_save();
-            lk_discard_checkpoint();
+            lk_end_run(_cause);
         }
     }
     return true;
@@ -872,6 +893,18 @@ function lk_charge_sound(_enemy) {
 
 function lk_boss_step(_e, _toward, _range) {
     if (_e.needs_escort && _e.hp <= _e.max_hp * .5) {
+        if (depth_no == 0 && _e.guardian == LK_GUARDIAN.Original) {
+            // Resolve the committed move (including a pillar stagger) before waking the roots.
+            if (_e.tell > 0 || _e.dash > 0 || _e.transition > 0 || !lk_volley_ready()) {
+                lk_champion_step(_e, _toward, _range);
+                return;
+            }
+            lk_start_volley(true);
+            _e.cool = max(_e.cool, 82);
+            var _spitter = lk_spawn(LK_ENEMY.Spitter, -1, -1, false, true);
+            // Let the root volley cross the arena before the ranged escort takes aim.
+            _spitter.cool = 215;
+        }
         _e.needs_escort = false;
         var _escort = [LK_ENEMY.Skulk, LK_ENEMY.Spitter, LK_ENEMY.Wisp, LK_ENEMY.Prism, LK_ENEMY.Monk][floor_no];
         lk_spawn(_escort, -1, -1, false, true);
@@ -950,7 +983,10 @@ function lk_enemy_step(_e) {
     _e.facing = player.px >= _e.px ? 1 : -1;
     // Slow guardian recovery without changing attack warnings, dashes or hazard timers.
     var _cool_rate = 1;
-    if (_e.kind == LK_ENEMY.Boss) _cool_rate = lk_standard_contract() ? .35 : .9;
+    if (_e.kind == LK_ENEMY.Boss) {
+        var _mossjaw = depth_no == 0 && _e.guardian == LK_GUARDIAN.Original;
+        _cool_rate = lk_standard_contract() ? (_mossjaw ? .63 : .35) : .9;
+    }
     // A solo rival takes less downtime without shortening the tell or dash.
     if (cell.kind == LK_ROOM.Duel) _cool_rate = 1.55;
     _e.cool -= _cool_rate * (run_contract == LK_CONTRACT.Iron ? 1.17 : 1)
@@ -971,13 +1007,13 @@ function lk_enemy_step(_e) {
         lk_boss_step(_e, _toward, _range);
     } else if (_e.kind == LK_ENEMY.BroodHusk) {
         lk_brood_step(_e);
-        if (_range < _e.radius + 5) lk_player_hurt(1);
+        if (_range < _e.radius + 5) lk_player_hurt(1, "CONTACT");
         return;
     } else if (_e.kind == LK_ENEMY.Bulwark) {
         if (variable_struct_exists(_e, "hunt_facing")) lk_hunt_bulwark_step(_e);
         else lk_bulwark_step(_e, _toward, _range);
         if (point_distance(_e.px, _e.py, player.px, player.py) < _e.radius + 5) {
-            lk_player_hurt(_e.dash > 0 ? 2 : 1);
+            lk_player_hurt(_e.dash > 0 ? 2 : 1, _e.dash > 0 ? "CHARGE" : "CONTACT");
         }
         return;
     } else if (_e.kind == LK_ENEMY.FurnaceAnchor) {
@@ -1160,7 +1196,10 @@ function lk_enemy_step(_e) {
     }
     _e.tell = max(0, _e.tell - 1);
     var _staggered = depth_no == 0 && _e.kind == LK_ENEMY.Boss && _e.transition > 0;
-    if (!_staggered && _range < _e.radius + 5) lk_player_hurt(_e.dash > 0 || _e.kind == LK_ENEMY.Boss || _e.kind == LK_ENEMY.Bruiser ? 2 : 1);
+    if (!_staggered && _range < _e.radius + 5) {
+        var _heavy = _e.dash > 0 || _e.kind == LK_ENEMY.Boss || _e.kind == LK_ENEMY.Bruiser;
+        lk_player_hurt(_heavy ? 2 : 1, _e.dash > 0 ? "CHARGE" : "CONTACT");
+    }
 
     // Keep some space between enemies so an entire wave doesn't bunch into one target.
     if (_e.kind != LK_ENEMY.Boss && !lk_stationary_enemy(_e.kind) && _e.dash == 0) {
@@ -1316,7 +1355,7 @@ function lk_shot_step(_b) {
         } else {
             if (lk_guard_shot(_b)) return true;
             if (point_distance(_b.px, _b.py, player.px, player.py) < _b.radius + 4
-                && (lk_player_hurt(_b.damage) || player.dash_time > 0)) return false;
+                && (lk_player_hurt(_b.damage, "HOSTILE BOLT") || player.dash_time > 0)) return false;
         }
     }
     return true;
@@ -1324,6 +1363,7 @@ function lk_shot_step(_b) {
 
 function lk_update_loot() {
     var _picked_up = false;
+    var _pitch = 1;
     for (var _i = array_length(cell.loot) - 1; _i >= 0; _i--) {
         var _p = cell.loot[_i];
         if (_p.wait > 0) { _p.wait -= 1; continue; }
@@ -1331,10 +1371,11 @@ function lk_update_loot() {
         if (_p.kind == LK_LOOT.Heart && player.hp >= player.max_hp) continue;
         if (_p.kind == LK_LOOT.Energy && player.energy >= player.max_energy) continue;
         var _dist = point_distance(_p.px, _p.py, player.px, player.py);
-        if (_dist < 37) {
+        if (cell.clear || _dist < 37) {
             var _a = point_direction(_p.px, _p.py, player.px, player.py);
-            _p.px += lengthdir_x(2.2, _a);
-            _p.py += lengthdir_y(2.2, _a);
+            var _pull = cell.clear ? min(8, _dist) : 2.2;
+            _p.px += lengthdir_x(_pull, _a);
+            _p.py += lengthdir_y(_pull, _a);
         }
         if (_dist >= 12) continue;
         switch (_p.kind) {
@@ -1342,25 +1383,59 @@ function lk_update_loot() {
             case LK_LOOT.Heart: player.hp = min(player.max_hp, player.hp + _p.value); break;
             case LK_LOOT.Energy: player.energy = min(player.max_energy, player.energy + _p.value); break;
         }
-        lk_sound(snd_pick, _p.kind == LK_LOOT.Coin ? 1.32 : .96);
+        _pitch = _p.kind == LK_LOOT.Coin ? 1.32 : .96;
         array_delete(cell.loot, _i, 1);
         _picked_up = true;
     }
+    if (_picked_up) lk_sound(snd_pick, _pitch);
     if (_picked_up && cell.clear) lk_save_checkpoint();
+}
+
+function lk_cinderstep() {
+    lk_tour_record(LK_TOUR.Combat);
+    player.moving = true;
+    player.hurt = max(player.hurt, 4);
+    if (step_left mod 2 == 1) lk_ring(player.px, player.py, C_GOLD, 0, 12, 3, player.facing);
+    repeat (2) lk_move(player, lengthdir_x(2.65, step_angle), lengthdir_y(2.65, step_angle), 5, true);
+    lk_sparks(player.px, player.py - 4, C_GOLD, 2, .85);
+    for (var _i = array_length(shots) - 1; _i >= 0; _i--) {
+        var _b = shots[_i];
+        if (_b.friendly || _b.life <= 1 || point_distance(player.px, player.py, _b.px, _b.py) > 19 + _b.radius) continue;
+        array_delete(shots, _i, 1);
+        lk_sparks(_b.px, _b.py, C_MINT, 4, 1.6);
+        if (step_caught < 4) {
+            var _return = lk_shot(true, _b.px, _b.py, player.aim, 6.6, ceil(5 * player.damage_scale), C_GOLD, LK_SHOT.Echo);
+            _return.pierce = 1;
+            player.shots_returned++;
+            return_flash_until = world_tick + 36;
+            player.energy = min(player.max_energy, player.energy + 2);
+        }
+        if (step_caught == 0) {
+            lk_lantern_catch();
+            lk_ring(player.px, player.py - 4, C_GOLD, 32, 16);
+            lk_sound(snd_catch);
+            step_wait = min(step_wait, 48);
+        }
+        step_caught++;
+    }
+    step_left--;
 }
 
 function lk_play_step() {
     if (hit_stop > 0) {
         hit_stop -= 1;
         buffered_skill = buffered_skill || skill_pressed;
+        buffered_step = buffered_step || step_pressed;
         buffered_swap = buffered_swap || swap_pressed;
         buffered_interact = buffered_interact || interact_pressed;
         return;
     }
     skill_pressed = skill_pressed || buffered_skill;
+    step_pressed = step_pressed || buffered_step;
     swap_pressed = swap_pressed || buffered_swap;
     interact_pressed = interact_pressed || buffered_interact;
     buffered_skill = false;
+    buffered_step = false;
     buffered_swap = false;
     buffered_interact = false;
     world_tick += 1;
@@ -1369,6 +1444,7 @@ function lk_play_step() {
     door_cooldown = max(0, door_cooldown - 1);
     flash_screen = max(0, flash_screen - 1);
     shaking = max(0, shaking - .47);
+    if (lk_lantern_offer()) return;
     if (boss_intro > 0) {
         boss_intro -= 1;
         var _boss = enemies[0];
@@ -1401,7 +1477,9 @@ function lk_play_step() {
         if (keyboard_check_pressed(ord("1"))) _slot = 0;
         if (keyboard_check_pressed(ord("2"))) _slot = 1;
         if (_slot != player.slot) {
+            lk_relay_swap();
             player.slot = _slot;
+            lk_lantern_swap();
             lk_tour_record(LK_TOUR.Swap);
             player.fire_wait = max(player.fire_wait, 6);
             lk_sound(snd_pick, .72);
@@ -1410,11 +1488,22 @@ function lk_play_step() {
     player.aim = lk_aim();
     var _face = lengthdir_x(1, player.aim);
     if (abs(_face) > .15) player.facing = sign(_face);
-    if (skill_pressed) lk_use_skill();
+    step_wait = max(0, step_wait - 1);
+    if (step_pressed && step_wait == 0 && player.dash_time == 0 && !skill_pressed) {
+        step_angle = (move_x != 0 || move_y != 0) ? point_direction(0, 0, move_x, move_y) : player.aim;
+        step_wait = 96;
+        step_left = 9;
+        step_caught = 0;
+        lk_lantern_step_origin();
+        lk_sound(snd_dash, 1.22);
+    }
+    if (skill_pressed && step_left == 0) lk_use_skill();
     var _move_start_x = player.px;
     var _move_start_y = player.py;
     player.moving = move_x != 0 || move_y != 0 || player.dash_time > 0;
-    if (player.dash_time > 0) {
+    if (step_left > 0) {
+        lk_cinderstep();
+    } else if (player.dash_time > 0) {
         lk_move(player, player.dash_x, player.dash_y, 5, true);
         if (player.dash_time mod 3 == 0) {
             lk_ring(player.px, player.py, C_PINK, 0, 13, 3, player.facing);
@@ -1431,6 +1520,10 @@ function lk_play_step() {
         player.hurt = max(player.hurt, 3);
     } else {
         var _pace = player.move_pace * (player.guard > 0 ? .88 : 1) * (player.fury > 0 ? 1.23 : 1);
+        if (cell.clear) {
+            _pace *= 1.22;
+            lk_door_assist();
+        }
         lk_move(player, move_x * _pace, move_y * _pace, 5, true);
         if (player.moving && world_tick mod 8 == 0) {
             lk_sparks(player.px, player.py + 1, merge_color(lk_theme_tint(floor_no), C_PANEL, .60), 2, .58);
@@ -1442,6 +1535,8 @@ function lk_play_step() {
     var _moved = point_distance(_move_start_x, _move_start_y, player.px, player.py);
     if (_moved > 0) lk_tour_record(LK_TOUR.Move);
     lk_armory_motion(_moved);
+    lk_lantern_follow();
+    if (relay_loaded && !lk_relay_combat()) relay_loaded = false;
     lk_forged_fire_step();
     if (interact_pressed) {
         lk_interact(lk_interaction());
@@ -1457,15 +1552,19 @@ function lk_play_step() {
     for (var _i = array_length(shots) - 1; _i >= 0; _i--) {
         var _shot = shots[_i];
         armory_source = variable_struct_exists(_shot, "armory") ? _shot.armory : undefined;
+        armory_secondary = variable_struct_exists(_shot, "secondary");
         if (!lk_shot_step(_shot)) array_delete(shots, _i, 1);
         armory_source = undefined;
+        armory_secondary = false;
         if (mode == LK_MODE.Dead) return;
     }
     for (var _i = array_length(fields) - 1; _i >= 0; _i--) {
         var _field = fields[_i];
         armory_source = variable_struct_exists(_field, "armory") ? _field.armory : undefined;
+        armory_secondary = variable_struct_exists(_field, "secondary");
         if (!lk_field_step(_field)) array_delete(fields, _i, 1);
         armory_source = undefined;
+        armory_secondary = false;
         if (mode == LK_MODE.Dead) return;
     }
     lk_finish_wave();

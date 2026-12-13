@@ -25,11 +25,17 @@ function lk_run_depth() {
     return run_cycle * array_length(stage_names) + depth_no + 1;
 }
 
-function lk_contract_setup() {
+function lk_contract_setup(_retry) {
     run_contract = chosen_contract;
     run_cycle = 0;
-    run_seed = run_contract == LK_CONTRACT.Daily ? lk_date_seed() : irandom_range(1000, 1800000000);
-    if (run_contract == LK_CONTRACT.Daily) random_set_seed(run_seed);
+    if (run_contract == LK_CONTRACT.Daily) {
+        if (!_retry) run_seed = lk_date_seed();
+        random_set_seed(run_seed);
+    } else {
+        var _seed = irandom_range(1000, 1800000000);
+        if (_retry && _seed == run_seed) _seed += 1;
+        run_seed = _seed;
+    }
     if (lk_has_modifier(LK_OMEN.EmptyStores)) player.energy = 65;
     if (run_contract == LK_CONTRACT.Iron) {
         player.max_armor = max(1, ceil(player.max_armor * .50));
@@ -132,7 +138,7 @@ function lk_draw_contracts() {
 }
 
 function lk_save_checkpoint() {
-    if (!cell.clear) return false;
+    if (!cell.clear || mode == LK_MODE.Dead || mode == LK_MODE.Won) return false;
     var _target = player.target;
     player.target = undefined;
     var _record = {
@@ -207,6 +213,17 @@ function lk_load_checkpoint() {
     floor_no = lk_stage_biome(depth_no);
     dungeon = _saved.grid;
     player = _saved.body;
+    if (!variable_struct_exists(player, "shots_returned")) player.shots_returned = 0;
+    if (!variable_struct_exists(player, "lantern_uses")) player.lantern_uses = 0;
+    if (!variable_struct_exists(player, "challenge")) player.challenge = LK_OMEN.None;
+    if (run_contract != LK_CONTRACT.Daily) chosen_modifier = player.challenge;
+    if (!variable_struct_exists(player, "alt_kit")) {
+        var _alt = lk_keeper_arms(hero_id, true);
+        player.alt_kit = lk_keeper_has_alt_kit(hero_id) && player.arms[0] == _alt[0] && player.arms[1] == _alt[1];
+    }
+    use_alt_loadout = player.alt_kit;
+    fire_release_required = fire_held;
+    if (!variable_struct_exists(player, "lantern")) player.lantern = -1;
     if (!variable_struct_exists(player, "ward")) player.ward = 0;
     if (!variable_struct_exists(player, "breaker_echo_radius")) player.breaker_echo_radius = 0;
     if (_saved.version == 1) {
@@ -239,6 +256,8 @@ function lk_load_checkpoint() {
     player.px = _x;
     player.py = _y;
     mode = LK_MODE.Play;
+    lk_lantern_reset();
+    lk_lantern_offer();
     lk_sound(snd_gate);
     return true;
 }

@@ -10,25 +10,39 @@ Cinder Below is a single-player pixel-art dungeon shooter for Linux. Clear each 
 | Fire with auto-aim | Space | RT or RB |
 | Aim and fire | Left mouse button | Right stick |
 | Keeper skill | Q | LB |
+| Cinderstep dodge | Shift or right mouse button | B |
 | Pick up, interact, or confirm | E or Enter in menus | A |
 | Swap weapons | Tab or scroll. Press 1 or 2 for a slot. | X |
 | Pause | Esc | Start |
 | Toggle fullscreen | F11 | |
 | Switch between fit and whole-pixel scaling | F10 | |
-| Mute | M | |
+| Mute or unmute all audio | M | |
+| Music volume while paused | J / K or click the meter | D-pad left / right |
+| Effects volume while paused | N / L or click the meter | D-pad down / up |
 | Journal from the title | J | |
 | Contracts from the title | R | B |
 | Save and exit from a cleared room | Esc, then S | Start, then Y |
 | Continue a saved run from the title | Enter or C | A or Y |
 | Start a new run instead | N | X |
+| Quick retry from the recap | R | Y |
+| Choose a new keeper from the recap | Enter | A |
+| Return to the title from the recap | Esc | Start |
 
 Drag a window edge or use the desktop maximize button to change the window size. Fit mode keeps the game at 16:9 and fills the available space. Whole-pixel scaling uses the largest integer zoom that fits and falls back to fit in smaller windows. The game remembers your scaling mode.
+
+Pause to set music and effects independently. Tap **0** to silence one channel or select one of the four segments to set its level. The game saves both levels, and **M** toggles all sound without changing them. In a browser, click the game to enable audio.
+
+Each biome has a looping score and a synchronized percussion layer that fades in during combat and out when the room clears. Guardians have their own music. Pausing or choosing a reward lowers the music until play resumes.
 
 In Main Delve, Arsenal, and Daily, even one point of armor can absorb a whole hit. With combat repair enabled, the first point repairs after five seconds without taking damage. Each additional point takes three seconds. The line in the armor bar shows progress. Armor recovers faster after you clear a room.
 
 When combat repair is enabled, Shrines of Ash on the first two stages offer boons that suit your weapons. At full health they can also offer Bloodroot or Iron Bark. When wounded, look for Bloodroot to heal and raise your maximum HP.
 
-The keeper uses a backup pistol when the selected weapon runs out of energy. Visit gauntlets, shops, and shrines to equip a stronger build for the late stages.
+Weapon pickups and shop stock show damage, energy cost and attack type. **LOW EN: AUTO PISTOL** means the Ember Pistol is filling in until you can afford another shot with your selected weapon. Auto-fire waits between waves and stops on a clear until you release it. You can still aim manually to break crates.
+
+**Relay:** Land a hit with your equipped weapon and swap within two seconds while the reserve slot glows gold. Aim and fire the other weapon for free, plus a fan of three gold bolts dealing 3 damage each. Charge weapons release the fan when you let go. Relay takes three seconds to recharge, stacks with Storm Moth's zap and preserves a banked Warm Chamber shot. Swapping back or ending the fight cancels an unused Relay.
+
+Cinderstep is a short directional dodge, separate from each keeper's skill. Step through incoming shots to steal them, send up to four back toward your aim, regain energy, and shorten the next cooldown. The gold marker above your keeper turns mint during a step. **RETURN xN** by the Step bar counts shots actually sent back.
 
 Open a supply cache and choose one of two weapons. At a forge, spend gold to temper your active weapon, fit an attachment, or combine a compatible pair into one weapon. Attachments and temper stay with a weapon when you drop it. Open the Journal from the title screen to see the six fusion recipes. Hold fire to charge Nail Driver or White Ember, then release to fire.
 
@@ -40,11 +54,17 @@ Guardian intros end on their own. Press E or A to skip once the guardian appears
 
 Bomb circles fill before they detonate. In Rupture rooms, two vents take turns erupting. In Flood Pulse, dashed lines warn you which lanes will flood.
 
+In Gauntlets, wall volleys alternate with bombs. Watch the side walls in the first and last waves and the top or bottom wall in the middle wave. Pink chevrons point along the incoming shots. Move into the gap between the teal brackets, take cover behind a pillar, or catch the shots with Cinderstep. Later Crossfire rooms can fire one volley too. Sluice Machinery keeps its flood lanes.
+
+Mossjaw's root traps mark a line across your path. Change direction after the circles appear. Bait a charge into a pillar to stagger Mossjaw. At half health, watch for a volley from the wall roots and a Spitter alongside the Skulk.
+
 Flank the Bulwark in Shield Line, destroy the nest before it summons more enemies in Brood Nest, and close both seals before leaving Twin Seals. Later rooms introduce Bellkeepers that rally nearby enemies, Cauterisers that set the floor on fire, and Threadbinders that link allies with a damaging beam.
 
 Destroy the Crown of Cinders' Furnace Anchors to remove its damage resistance. Anchors left alive at the last phase overload before disappearing.
 
-Sword doors lead to elites and a weapon reward. In Elite Hunt, a Bulwark aims from beside a pillar. Flank its gold shield, cut the incoming bolt, or fire when the shield drops after the shot. Arrow doors mark the lower-danger route. Get close to a door for a short label. On stages 4, 6, and 8, spend 7 gold to skip the elite fight. Optional trials loop back into the main route and lead to a reliquary starting in Mossvault.
+In cleared rooms, door labels match the minimap colors. **FIGHT** marks a new fight and **BACK** leads to a cleared one. Approach a marked route to see details such as the reward or shortcut price.
+
+Sword doors lead to elites and a weapon reward. In Elite Hunt, a Bulwark aims from beside a pillar. Flank its gold shield, cut the incoming bolt, or fire when the shield drops after the shot. Arrow doors mark the lower-danger route. On stages 4, 6, and 8, spend 7 gold to skip the elite fight. Optional trials loop back into the main route and lead to a reliquary starting in Mossvault.
 
 New players start with a guided tour. Prompts appear as you learn the controls and reach rooms with new mechanics. Press **H** or **Y** to skip during a run. To replay the tour, turn it on from the keeper selection screen before descending.
 
@@ -53,6 +73,17 @@ In Root Gates and Mossvault, clear the first group and close any seals. You have
 The minimap uses solid tiles for visited rooms and outlines for rooms you can see through known doors. A bright dot marks your room. On large floors, the map focuses on nearby rooms so the corridors stay visible.
 
 Examine three inscriptions in Root Gates to open the Buried Archive for 9 gold after Mossvault. Take the spindle from the optional Sluice Machinery fight in Veil Tunnels to open the Drowned Furnace after the Hollow. These routes replace Emberworks and Glassfen for the run. Briar Matron and the Split Regent can also appear in regular stages.
+
+## Light the Lantern
+
+After your first combat clear, choose one of two living lanterns for the rest of the run. Use **A/D**, the arrows or the D-pad, then **E**, **Enter** or controller **A**, or click a card. The run seed fixes the pair, including in Daily. Continuing a saved run keeps your choice or shows the same offer if you haven't chosen yet.
+
+Lanterns grow automatically at depths **3** and **6**. The three values below are the starting effect and its two upgrades. A halo and a name beside the skill bar signal an activation. The recap counts each activation once, not each shard, bolt or target. Pause with the pointer off your gear to check your lantern.
+
+- **Bellfin:** Catch a shot with Cinderstep to send out **8 / 10 / 12** piercing shards in a circle and recover that much extra energy. Triggers once per step.
+- **Kiln Fox:** Step through a pack to leave a flame behind. After 0.4 seconds it bursts for **7 / 10 / 13** damage within 38 pixels of your starting point.
+- **Storm Moth:** Land a weapon hit, then swap when the gold spark appears. Lightning chains through up to two nearby enemies for **6 / 8 / 10** damage each. Recharges in two seconds.
+- **Briar Beetle:** Use your keeper skill in combat to fire an auto-aimed piercing bolt every half second for three seconds. Each deals **3 / 4 / 5** damage, even when you're wielding a blade or aiming elsewhere.
 
 ## Choose a contract
 
@@ -65,6 +96,8 @@ Defeat Mossjaw without taking a hit to unlock the Warden's Nail Driver kit. On k
 The game saves the run when you start a stage, clear a room, or collect rewards in a cleared room. After reloading, choose **Continue run**. If you reload during a fight, you return to the last safe room. Web saves stay in the browser and on the site where you started the run.
 
 To leave from a cleared room, pause and choose **Save and exit**. Starting a new run replaces the previous save. Death and victory end the saved run.
+
+The run recap shows your keeper, lantern, combat totals and final floor. On defeat it shows what hit you, how to avoid it and any surviving guardian's health. Click a recap button or use the controls above. **Quick retry** keeps your keeper, starting kit, contract and modifier, with a fresh seed except on Daily. Release held fire before shooting in the new run.
 
 ## Edit and compile
 
@@ -96,4 +129,4 @@ Install `uv` and FFmpeg, then run this from the game directory to render a separ
 uv run tools/render_score.py --cache .gmcache/piano --output .gmcache/score
 ```
 
-The first run downloads [Steinway B piano samples](https://theremin.music.uiowa.edu/MISpiano.html) from the University of Iowa Electronic Music Studios. Evan Mazunik played the piano, and Michael Cash recorded it.
+The first run downloads [Steinway B piano samples](https://theremin.music.uiowa.edu/MISpiano.html) from the University of Iowa Electronic Music Studios. Evan Mazunik played the piano, and Michael Cash recorded it. Add `--layers-only` to render just the five combat layers and the Cinderstep catch sound without downloading piano samples.

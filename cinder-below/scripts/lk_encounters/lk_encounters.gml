@@ -597,10 +597,123 @@ function lk_alternate_room_hazards(_archive, _pattern) {
     hazard_wait = _archive ? 157 : 133;
 }
 
+function lk_volley_room() {
+    if (cell.kind == LK_ROOM.Gauntlet) return !(depth_no == 4 && lk_route_mark_id() == 3);
+    return lk_later_fight() && cell.encounter == LK_FIGHT.Crossfire;
+}
+
+function lk_volley_ready() {
+    // The play step already excludes hit stop, offers, pause and guardian intros.
+    return !cell.clear && wave > 0 && wave_wait < 0 && room_fade == 0;
+}
+
+function lk_start_volley(_roots = false) {
+    // Store the exact launch points once. Neither the wall nor its gap tracks the keeper.
+    var _trial = cell.kind == LK_ROOM.Gauntlet;
+    var _vertical = _trial && wave == 2;
+    var _reverse = hazard_side == 1;
+    if (_trial && wave == 3) _reverse = !_reverse;
+    var _angle = _vertical ? (_reverse ? 90 : 270) : (_reverse ? 180 : 0);
+    var _count = _vertical ? 15 : 7;
+    var _gap = (cell.seed div 2 + (hazard_event div 2) * 5) mod (_count - 1);
+    if (_roots) _gap = 2 + (cell.seed div 2) mod 2;
+    var _slots = [];
+    for (var _i = 0; _i < _count; _i++) {
+        var _x = _vertical ? 65 + 25 * _i : (_reverse ? KEEP_RIGHT - 5 : KEEP_LEFT + 5);
+        var _y = _vertical ? (_reverse ? KEEP_BOTTOM - 5 : KEEP_TOP + 5) : 77 + 22 * _i;
+        array_push(_slots, {px: _x, py: _y, safe: _i == _gap || _i == _gap + 1});
+    }
+    wall_volley = {slots: _slots, angle: _angle, gap: _gap, roots: _roots, wait: 52};
+    banner = "VOLLEY / FIND THE GAP";
+    banner_time = wall_volley.wait;
+    charge_sound_at = world_tick;
+    lk_sound(snd_charge, .68);
+}
+
+function lk_volley_step() {
+    if (!lk_volley_ready()) return;
+    if (!is_undefined(wall_volley)) {
+        wall_volley.wait -= 1;
+        if (wall_volley.wait > 0) return;
+        var _slots = wall_volley.slots;
+        for (var _i = 0; _i < array_length(_slots); _i++) {
+            var _s = _slots[_i];
+            if (_s.safe || point_distance(player.px, player.py, _s.px, _s.py) <= 20) continue;
+            lk_shot(false, _s.px, _s.py, wall_volley.angle, 2.3, 1, C_PINK, LK_SHOT.Pellet);
+        }
+        lk_sound(snd_heavy, 1.18);
+        wall_volley = undefined;
+        hazard_event += 1;
+        // Give even a horizontal volley time to pass before the next bombs go off.
+        hazard_wait = 150;
+        return;
+    }
+    if (cell.kind == LK_ROOM.Boss || (cell.kind == LK_ROOM.Fight && hazard_event > 0)) return;
+    hazard_wait -= 1;
+    if (hazard_wait > 0) return;
+    if (hazard_event mod 2 == 0) {
+        lk_start_volley();
+    } else {
+        lk_gauntlet_hazards();
+        hazard_event += 1;
+        hazard_wait = 190 - min(floor_no, 3) * 11 - min(run_cycle, 4) * 6;
+    }
+}
+
+function lk_draw_volley(_xx, _yy) {
+    if (is_undefined(wall_volley) || cell.clear) return;
+    var _v = wall_volley;
+    var _dx = round(lengthdir_x(1, _v.angle));
+    var _dy = round(lengthdir_y(1, _v.angle));
+    var _pulse = .5 + .5 * dsin(_v.wait * 23);
+    for (var _i = 0; _i < array_length(_v.slots); _i++) {
+        var _s = _v.slots[_i];
+        var _x = _s.px + _xx;
+        var _y = _s.py + _yy;
+        if (_s.safe) {
+            // Two inward-facing corners frame the empty pair, never a firing line.
+            var _side = _i == _v.gap ? -1 : 1;
+            var _sx = abs(_dy) * _side;
+            var _sy = abs(_dx) * _side;
+            _x += _sx * 9;
+            _y += _sy * 9;
+            lk_line(_x, _y, _x + _dx * 11, _y + _dy * 11, C_TEAL);
+            lk_line(_x, _y, _x - _sx * 7, _y - _sy * 7, C_TEAL);
+            lk_diamond(_x, _y, 2, C_TEAL);
+            continue;
+        }
+        if (_v.roots) {
+            // Sprout thorn buds from the roots on the lair's side walls.
+            var _bend = _i mod 2 == 0 ? 5 : -5;
+            lk_line(_x - 13 * _dx, _y, _x - 7 * _dx, _y + _bend, C_TEAL);
+            lk_line(_x - 7 * _dx, _y + _bend, _x, _y, C_MINT);
+            lk_diamond(_x - 7 * _dx, _y + _bend, 2, C_MINT);
+        }
+        draw_set_alpha(.54 + .24 * _pulse);
+        draw_set_color(C_PINK);
+        for (var _d = 10 + (52 - _v.wait) mod 10; _d < 86; _d += 10) {
+            draw_line_width(_x + _dx * _d, _y + _dy * _d, _x + _dx * (_d + 6), _y + _dy * (_d + 6), 2);
+        }
+        draw_set_alpha(1);
+        lk_diamond(_x, _y, 5, C_INK);
+        lk_diamond(_x, _y, 2 + round(_pulse), C_PINK);
+        draw_set_alpha(.68 + .32 * _pulse);
+        for (var _k = -1; _k <= 1; _k += 2) {
+            lk_line(_x + _dx * 7, _y + _dy * 7, _x + _dx * 3 + _dy * _k * 4,
+                _y + _dy * 3 + _dx * _k * 4, C_PINK);
+        }
+        draw_set_alpha(1);
+    }
+}
+
 function lk_room_hazard_step() {
     if (cell.clear) return;
+    if (!is_undefined(wall_volley) || lk_volley_room()) {
+        lk_volley_step();
+        return;
+    }
     var _alternate = cell.kind == LK_ROOM.Fight && cell.encounter >= LK_FIGHT.IndexGuard;
-    var _machinery = cell.kind == LK_ROOM.Gauntlet && depth_no == 4 && lk_route_mark_id() == 3;
+    var _machinery = cell.kind == LK_ROOM.Gauntlet; // Only Sluice Machinery bypasses lk_volley_room.
     if (_alternate || _machinery) {
         if (wave > 0) {
             hazard_wait -= 1;
@@ -613,7 +726,7 @@ function lk_room_hazard_step() {
     }
     var _rupture = lk_rupture_room();
     var _flood = cell.kind == LK_ROOM.Fight && cell.encounter == LK_FIGHT.FloodPulse && wave > 0;
-    if (!_rupture && !_flood && cell.kind != LK_ROOM.Gauntlet) return;
+    if (!_rupture && !_flood) return;
     hazard_wait -= 1;
     if (hazard_wait > 0) return;
     if (_rupture) {
@@ -621,7 +734,7 @@ function lk_room_hazard_step() {
         lk_field(_vent.px, _vent.py, 1, 36, 1, 17, lk_theme_tint(floor_no), true);
         hazard_side = 1 - hazard_side;
         hazard_wait = 160;
-    } else if (_flood) {
+    } else {
         for (var _i = 0; _i < 3; _i++) {
             if (_i mod 2 != hazard_side) continue;
             var _y = 87 + _i * 56;
@@ -629,9 +742,6 @@ function lk_room_hazard_step() {
         }
         hazard_side = 1 - hazard_side;
         hazard_wait = 174;
-    } else {
-        lk_gauntlet_hazards();
-        hazard_wait = 190 - min(floor_no, 3) * 11 - min(run_cycle, 4) * 6;
     }
 }
 
@@ -673,7 +783,7 @@ function lk_gauntlet_hazards() {
     }
 }
 
-function lk_bomb_trail(_angle, _count, _radius, _color, _windup = 32) {
+function lk_bomb_trail(_angle, _count, _radius, _color, _windup = 32, _lead = 0) {
     var _spacing = _radius * 2 + 12;
     var _dx = lengthdir_x(_spacing, _angle);
     var _dy = lengthdir_y(_spacing, _angle);
@@ -681,8 +791,8 @@ function lk_bomb_trail(_angle, _count, _radius, _color, _windup = 32) {
     var _margin_x = 8 + abs(_dx) * _half;
     var _margin_y = 8 + abs(_dy) * _half;
     // Shift the whole trail at walls so the marked blasts don't bunch up.
-    var _x = clamp(player.px, KEEP_LEFT + _margin_x, KEEP_RIGHT - _margin_x);
-    var _y = clamp(player.py, KEEP_TOP + _margin_y, KEEP_BOTTOM - _margin_y);
+    var _x = clamp(player.px + keeper_dx * _lead, KEEP_LEFT + _margin_x, KEEP_RIGHT - _margin_x);
+    var _y = clamp(player.py + keeper_dy * _lead, KEEP_TOP + _margin_y, KEEP_BOTTOM - _margin_y);
     for (var _i = 0; _i < _count; _i++) {
         lk_field(_x + (_i - _half) * _dx, _y + (_i - _half) * _dy,
             1, _windup + _i * 12, 2, _radius, _color, true);

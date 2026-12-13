@@ -219,6 +219,18 @@ function lk_minimap_layout() {
     };
 }
 
+function lk_backtrack_room(_room) {
+    // Safe rooms are clear before the first visit. Keep their destination names.
+    return _room.clear && (_room.kind == LK_ROOM.Fight || _room.kind == LK_ROOM.Gauntlet
+        || _room.kind == LK_ROOM.Duel);
+}
+
+function lk_map_room_color(_room) {
+    if (lk_backtrack_room(_room) || _room.kind == LK_ROOM.Landing) return C_MUTED;
+    if (_room.kind == LK_ROOM.Fight && _room.visited && !_room.clear) return C_PINK;
+    return lk_route_room_color(_room);
+}
+
 function lk_minimap() {
     var _layout = lk_minimap_layout();
     for (var _i = 0; _i < array_length(dungeon); _i++) {
@@ -243,8 +255,7 @@ function lk_minimap() {
         var _room = dungeon[_i];
         var _x = _layout.x + _room.gx * _layout.pitch;
         var _y = _layout.y + _room.gy * _layout.pitch;
-        var _plain = lk_route_role(_room) == LK_ROUTE_ROOM.None && (_room.kind == LK_ROOM.Fight || _room.kind == LK_ROOM.Landing);
-        var _color = _plain ? (_room.visited && !_room.clear ? C_PINK : C_MUTED) : lk_route_room_color(_room);
+        var _color = lk_map_room_color(_room);
         var _current = _i == cell_index;
         var _r = _layout.radius;
         lk_rect(_x - _r, _y - _r, _x + _r, _y + _r, _room.visited ? merge_color(C_DEEP, _color, .52) : C_INK);
@@ -266,8 +277,9 @@ function lk_draw_hud() {
         for (var _i = 0; _i < _mantle; _i++) lk_diamond(40 + _i * 8, 25, 3, _i < player.ward ? C_GOLD : C_EDGE);
     }
     lk_meter("EN", 102, 5, 41, player.energy, player.max_energy, C_BLUE, false);
-    lk_loot_icon(LK_LOOT.Coin, 106, 18, 0);
-    lk_text(string(player.coins), 115, 13, C_GOLD);
+    lk_loot_icon(LK_LOOT.Coin, 106, 15, 0);
+    lk_text(string(player.coins), 115, 10, C_GOLD);
+    if (lk_active_weapon() != player.arms[player.slot]) lk_text("LOW EN: AUTO PISTOL", 94, 20, C_PINK);
     lk_text_center(lk_route_stage_name(), 250, 3, C_PAPER, true);
     var _depth = run_contract == LK_CONTRACT.Endless ? "DEPTH " + string(lk_run_depth()) : "DEPTH "
         + string(depth_no + 1) + " / " + string(array_length(stage_names));
@@ -276,16 +288,27 @@ function lk_draw_hud() {
 
     lk_rect(0, 246, 479, 269, C_INK);
     lk_line(0, 246, 479, 246, C_EDGE);
+    var _relay = lk_relay_ready();
     for (var _i = 0; _i < 2; _i++) {
         var _x = 8 + _i * 105;
         var _w = weapons[player.arms[_i]];
         var _active = _i == player.slot;
+        if (!_active && (_relay || relay_loaded || relay_flash_until > world_tick)) {
+            var _fired = relay_flash_until > world_tick;
+            var _pulse = _fired ? (relay_flash_until - world_tick) / 30 : .5 + .5 * dsin(world_tick * 10);
+            var _label = _relay ? (pad >= 0 ? "X RELAY" : "TAB RELAY") : (_fired ? "RELAY +3" : "RELAY LOADED");
+            lk_rect(_x, 250, _x + 101, 266, merge_color(C_PANEL, C_GOLD, _pulse * (_fired ? .55 : .15)));
+            lk_border(_x, 250, _x + 101, 266, C_GOLD);
+            lk_diamond(_x + 10, 258, 3, C_GOLD);
+            lk_text_center(_label, _x + 53, 252, _fired ? C_PAPER : C_GOLD);
+            if (_relay) lk_rect(_x + 5, 264, _x + 5 + floor(91 * (relay_until - world_tick) / 120), 264, C_GOLD);
+            continue;
+        }
         lk_rect(_x, 250, _x + 101, 266, _active ? C_PANEL : C_DEEP);
         if (_active) lk_line(_x, 250, _x + 101, 250, _w.color);
         lk_text(string(_i + 1), _x + 3, 253, _active ? _w.color : C_MUTED);
-        var _backup = _active && lk_active_weapon() != player.arms[_i];
         var _name = string_length(_w.name) <= 14 ? _w.name : string_copy(_w.name, 1, 13) + ".";
-        lk_text(_backup ? "BACKUP PISTOL" : _name, _x + 12, 252, _backup ? C_GOLD : (_active ? C_PAPER : C_MUTED));
+        lk_text(_name, _x + 12, 252, _active ? C_PAPER : C_MUTED);
         if (player.attachments[_i] > 0) lk_rect(_x + 12, 263, _x + 20, 263, fittings[player.attachments[_i]].tint);
         for (var _j = 0; _j < player.temper[_i]; _j++) lk_diamond(_x + 91 - _j * 6, 263, 2, C_GOLD);
     }
@@ -293,11 +316,24 @@ function lk_draw_hud() {
     var _skill_info = (pad >= 0 ? "LB " : "Q ") + _skill;
     var _skill_tint = heroes[hero_id].tint;
     if (player.skill_wait > 0) _skill_info += " " + string(ceil(player.skill_wait / 60)) + "S";
-    lk_text(_skill_info, 228, 251, player.skill_wait > 0 ? C_MUTED : _skill_tint);
+    if (lantern_proc_until > world_tick) {
+        var _item = lanterns[player.lantern];
+        lk_glow(280, 256, 10, _item.tint, .9);
+        lk_diamond(232, 256, 3, _item.tint);
+        lk_text(_item.name, 241, 251, _item.tint);
+    } else lk_text(_skill_info, 228, 251, player.skill_wait > 0 ? C_MUTED : _skill_tint);
     var _ready = clamp(1 - player.skill_wait / lk_skill_cooldown(), 0, 1);
     lk_rect(228, 263, 333, 264, C_PANEL);
     if (_ready > 0) lk_rect(228, 263, 228 + floor(_ready * 105), 264, _skill_tint);
-    lk_text_right(pad >= 0 ? "START  PAUSE" : "ESC  PAUSE", 468, 253, C_MUTED);
+    if (return_flash_until > world_tick) {
+        lk_glow(384, 256, 10, C_GOLD, 1.2);
+        lk_diamond(354, 256, 3, C_MINT);
+        lk_text("RETURN x" + string(min(4, step_caught)), 363, 251, C_GOLD);
+    } else lk_text(pad >= 0 ? "B STEP" : "SHIFT STEP", 350, 251, step_wait > 0 ? C_MUTED : C_GOLD);
+    var _step_ready = clamp(1 - step_wait / 96, 0, 1);
+    lk_rect(350, 263, 468, 264, C_PANEL);
+    if (_step_ready > 0) lk_rect(350, 263, 350 + floor(_step_ready * 118), 264, C_GOLD);
+    lk_text_right(pad >= 0 ? "START" : "ESC", 468, 251, C_MUTED);
 
     if (boss_intro > 0) {
         var _tint = lk_theme_tint(floor_no);
@@ -347,6 +383,7 @@ function lk_draw_hud() {
         lk_text_center(banner, _banner_x, 38, cell.clear ? C_GOLD : C_PAPER, false);
         draw_set_alpha(1);
     }
+    if (lantern_wait > 0 || mode == LK_MODE.Lantern) return;
     var _tour = lk_tour_prompt();
     var _action = lk_interaction();
     if (!is_undefined(_action)) {
@@ -359,13 +396,42 @@ function lk_draw_hud() {
         lk_rect(_x - _w / 2, _y, _x + _w / 2, _y + _height, C_INK);
         lk_text_center(_text, _x, _y + 1, C_GOLD);
         if (_detail != "") lk_text_center(_detail, _x, _y + 12, C_PAPER);
-    } else if (cell.clear) lk_draw_route_hint();
+    } else if (cell.clear && mode == LK_MODE.Play) lk_draw_route_hint();
     if (_tour != "") lk_draw_tour(_tour);
     if (!variable_struct_exists(player, "tour") && cell.kind == LK_ROOM.Landing && depth_no == 0 && world_tick < 520) {
         var _tip = pad >= 0 ? "LEFT STICK MOVE   RT FIRE   LB SKILL   X SWAP"
             : "WASD MOVE   SPACE AUTO-AIM   LMB AIM/FIRE   TAB SWAP";
-        lk_text_center(_tip, 240, 198, C_PAPER);
+        lk_text_center(_tip, 240, 181, C_PAPER);
     }
+}
+
+function lk_door_tag(_room) {
+    if (lk_backtrack_room(_room)) return "BACK";
+    switch (lk_route_role(_room)) {
+        case LK_ROUTE_ROOM.High: return "ELITE";
+        case LK_ROUTE_ROOM.Low: return "SIDE";
+        case LK_ROUTE_ROOM.Fork: return "SAFE";
+        case LK_ROUTE_ROOM.Shortcut: return "SHORTCUT";
+        case LK_ROUTE_ROOM.Toll: return _room.toll_paid ? "PAID" : "TOLL";
+        case LK_ROUTE_ROOM.Trial: return "TRIAL";
+        case LK_ROUTE_ROOM.CircuitReward: return lk_route_entry_available(_room) ? "RELIC" : "SEALED";
+    }
+    switch (_room.kind) {
+        case LK_ROOM.Fight: return _room.encounter == LK_FIGHT.EliteHunt ? "ELITE" : "FIGHT";
+        case LK_ROOM.Cache: return "CACHE";
+        case LK_ROOM.Shop: return "SHOP";
+        case LK_ROOM.Shrine: return "SHRINE";
+        case LK_ROOM.SparkShrine: return "SPARK";
+        case LK_ROOM.Boss: return "GUARDIAN";
+        case LK_ROOM.Gauntlet: return "GAUNTLET";
+        case LK_ROOM.Duel: return "DUEL";
+        case LK_ROOM.Relic: return "RELIC";
+        case LK_ROOM.Forge: return "FORGE";
+        case LK_ROOM.Armory: return "ARMORY";
+        case LK_ROOM.SupplyPost: return "STORES";
+        case LK_ROOM.TemperRelay: return "TEMPER";
+    }
+    return "SAFE";
 }
 
 function lk_draw_route_hint() {
@@ -381,16 +447,37 @@ function lk_draw_route_hint() {
         _distance = _range;
         _door = _dir;
     }
-    if (_door < 0) return;
-    var _label = lk_route_door_hint(_door);
-    var _half = string_length(_label) * 3 + 3;
-    var _x = [410 - _half, 240, 72 + _half, 240][_door];
-    var _y = [138, 206, 138, 68][_door];
-    draw_set_alpha(.74);
-    lk_rect(_x - _half, _y, _x + _half, _y + 11, C_INK);
-    draw_set_alpha(1);
-    var _tint = lk_route_door_available(_door) ? lk_route_room_color(dungeon[cell.exits[_door]]) : C_MUTED;
-    lk_text_center(_label, _x, _y, _tint);
+    for (var _dir = 0; _dir < 4; _dir++) {
+        var _next = cell.exits[_dir];
+        if (_next < 0) continue;
+        var _room = dungeon[_next];
+        var _label = _dir == _door ? lk_route_door_hint(_dir) : lk_door_tag(_room);
+        var _half = string_length(_label) * 3 + 3;
+        var _x = [415 - _half, 240, 65 + _half, 240][_dir];
+        var _y = [138, 201, 138, 71][_dir];
+        // Slide along the wall rather than covering the keeper, weapon or gate.
+        if (abs(_x - player.px) < _half + 25 && _y < player.py + 8 && _y + 12 > player.py - 27) {
+            if (_dir mod 2 == 0) _y = player.py < KEEP_MID_Y ? 166 : 101;
+            else _x += (player.px < 240 ? 1 : -1) * (_half + 30);
+        }
+        // Let discovery messages pass in front of a gate without obscuring the text.
+        var _covered = false;
+        for (var _i = 0; _i < array_length(floaters); _i++) {
+            var _f = floaters[_i];
+            if (abs(_f.py - _y) < 13 && abs(_f.px - _x) < _half + string_length(_f.label) * 3) {
+                _covered = true;
+                break;
+            }
+        }
+        if (_covered) continue;
+        draw_set_alpha(.62);
+        lk_rect(_x - _half, _y, _x + _half, _y + 11, C_INK);
+        draw_set_alpha(1);
+        lk_text_center(_label, _x + 1, _y + 1, C_INK);
+        if (_room.visited && _dir != _door) draw_set_alpha(.80);
+        lk_text_center(_label, _x, _y, lk_map_room_color(_room));
+        draw_set_alpha(1);
+    }
 }
 
 function lk_pause_inventory(_relic, _top) {
@@ -422,26 +509,67 @@ function lk_pause_inventory(_relic, _top) {
     return _hover;
 }
 
+#macro LK_MUSIC_X 180
+#macro LK_SFX_X 315
+#macro LK_VOLUME_WIDTH 22
+#macro LK_VOLUME_TOP 36
+#macro LK_VOLUME_BOTTOM 50
+
+function lk_volume_hover(_x) {
+    if (!pointer_inside || pointer_y < LK_VOLUME_TOP || pointer_y > LK_VOLUME_BOTTOM) return -1;
+    var _segment = floor((pointer_x - _x) / LK_VOLUME_WIDTH);
+    return _segment >= 0 && _segment <= 4 ? _segment : -1;
+}
+
+function lk_volume_input(_x, _level, _less, _more, _pad_less, _pad_more) {
+    if (pointer_click) {
+        var _segment = lk_volume_hover(_x);
+        if (_segment >= 0) return _segment;
+    }
+    var _down = keyboard_check_pressed(ord(_less)) || (pad >= 0 && gamepad_button_check_pressed(pad, _pad_less));
+    var _up = keyboard_check_pressed(ord(_more)) || (pad >= 0 && gamepad_button_check_pressed(pad, _pad_more));
+    return clamp(_level + _up - _down, 0, 4);
+}
+
+function lk_draw_volume(_x, _label, _keys, _level, _color) {
+    lk_text(_label, _x, 24, _color);
+    lk_text_right(_keys, _x + 5 * LK_VOLUME_WIDTH, 24, C_PAPER);
+    var _hover = lk_volume_hover(_x);
+    for (var _i = 0; _i <= 4; _i++) {
+        var _left = _x + _i * LK_VOLUME_WIDTH;
+        var _right = _left + LK_VOLUME_WIDTH - 3;
+        lk_rect(_left, LK_VOLUME_TOP, _right, LK_VOLUME_BOTTOM, C_DEEP);
+        if (_i == 0) {
+            lk_text_center("0", (_left + _right) * .5, LK_VOLUME_TOP + 2, _level == 0 ? _color : C_MUTED);
+        } else {
+            lk_rect(_left + 2, LK_VOLUME_TOP + 3, _right - 2, LK_VOLUME_BOTTOM - 3, _i <= _level ? _color : C_EDGE);
+        }
+        if (_hover == _i) lk_border(_left, LK_VOLUME_TOP, _right, LK_VOLUME_BOTTOM, C_PAPER);
+    }
+}
+
 function lk_draw_pause() {
-    lk_panel(40, 31, 440, 242, true, C_GOLD);
-    lk_text_center("PAUSED", 240, 39, C_PAPER, true);
-    lk_ornament(55, 58, 425, C_EDGE);
-    lk_line(188, 68, 188, 229, C_EDGE);
-    lk_text("ENTER / ESC RESUME", 55, 68, C_GOLD);
-    var _save_hint = cell.clear ? (pad >= 0 ? "Y SAVE AND EXIT" : "S SAVE AND EXIT") : "CONTINUE FROM LAST CLEAR";
-    lk_text(_save_hint, 55, 82, cell.clear ? C_GOLD : C_MUTED);
-    lk_text("Q RETURN TO TITLE", 55, 96, C_MUTED);
-    lk_text("M " + (muted ? "UNMUTE" : "MUTE"), 55, 110, C_MUTED);
-    lk_text(contracts[run_contract].name, 55, 127, contracts[run_contract].tint);
-    lk_text("WEAPON UPGRADES", 55, 146, C_GOLD);
-    var _hover = lk_pause_inventory(true, 84);
-    var _boon_hover = lk_pause_inventory(false, 137);
+    lk_panel(40, 19, 440, 251, true, C_GOLD);
+    lk_text("PAUSED", 55, 31, C_PAPER, true);
+    lk_draw_volume(LK_MUSIC_X, "MUSIC", pad >= 0 ? "J/K  PAD L/R" : "J/K", music_level, C_TEAL);
+    lk_draw_volume(LK_SFX_X, "SFX", pad >= 0 ? "N/L  PAD D/U" : "N/L", sfx_level, C_GOLD);
+    lk_ornament(55, 56, 425, C_EDGE);
+    lk_line(188, 64, 188, 243, C_EDGE);
+    lk_text("ENTER / ESC RESUME", 55, 64, C_GOLD);
+    var _save_hint = cell.clear ? (pad >= 0 ? "Y SAVE AND EXIT" : "S SAVE AND EXIT") : "SAVES BETWEEN ROOMS";
+    lk_text(_save_hint, 55, 78, cell.clear ? C_GOLD : C_MUTED);
+    lk_text("Q RETURN TO TITLE", 55, 92, C_MUTED);
+    lk_text("M " + (muted ? "UNMUTE" : "MUTE"), 55, 106, muted ? C_GOLD : C_MUTED);
+    lk_text(contracts[run_contract].name, 55, 123, contracts[run_contract].tint);
+    lk_text("WEAPONS / HOVER", 55, 140, C_GOLD);
+    var _hover = lk_pause_inventory(true, 77);
+    var _boon_hover = lk_pause_inventory(false, 130);
     if (!is_undefined(_boon_hover)) _hover = _boon_hover;
     for (var _i = 0; _i < 2; _i++) {
         var _id = player.arms[_i];
         var _weapon = weapons[_id];
         var _rank = player.temper[_i];
-        var _y = 159 + _i * 17;
+        var _y = 153 + _i * 17;
         var _active = pointer_inside && pointer_x >= 54 && pointer_x <= 177
             && pointer_y >= _y && pointer_y <= _y + 14;
         lk_panel(54, _y, 177, _y + 14, _active, _weapon.color);
@@ -458,17 +586,24 @@ function lk_draw_pause() {
     }
     var _fuse = lk_fusion_index();
     if (_fuse >= 0) {
-        lk_text("FORGE RECIPE READY", 55, 197, C_LILAC);
-        lk_text(weapons[LK_FUSION_FIRST + _fuse].name, 55, 209, C_PAPER);
-    }
-    lk_text("F11 SCREEN   F10 " + (integer_scaling ? "INT" : "FIT"), 55, 208, C_MUTED);
-    lk_text(LK_VERSION, 55, 221, C_MUTED);
-    lk_panel(199, 201, 427, 236);
-    if (is_undefined(_hover)) {
-        lk_text_center("HOVER OVER AN ITEM FOR DETAILS", 313, 211, C_MUTED);
+        lk_text("FORGE RECIPE READY", 55, 191, C_LILAC);
+        lk_text(weapons[LK_FUSION_FIRST + _fuse].name, 55, 203, C_PAPER);
     } else {
-        lk_text_center(_hover.label, 313, 202, _hover.tint);
-        lk_draw_text_lines(lk_text_lines(_hover.note, 36), 313, 213, C_PAPER);
+        lk_text("RELAY: HIT THEN SWAP", 55, 191, C_GOLD);
+        lk_text("FREE SHOT + 3 BOLTS", 55, 203, C_PAPER);
+    }
+    lk_text("F11 SCREEN   F10 " + (integer_scaling ? "INT" : "FIT"), 55, 219, C_MUTED);
+    lk_text(LK_VERSION, 55, 232, C_MUTED);
+    lk_panel(199, 195, 427, 244);
+    if (is_undefined(_hover) && player.lantern >= 0) {
+        lk_lantern_reminder();
+    } else if (is_undefined(_hover)) {
+        lk_text_center("HOVER OVER AN ITEM FOR DETAILS", 313, 214, C_MUTED);
+    } else {
+        var _lines = lk_text_lines(_hover.note, 36);
+        var _top = 213 - array_length(_lines) * LK_TEXT_LEADING * .5;
+        lk_text_center(_hover.label, 313, _top, _hover.tint);
+        lk_draw_text_lines(_lines, 313, _top + 12, C_PAPER);
     }
 }
 
@@ -478,6 +613,10 @@ function lk_draw_overlay() {
     draw_set_alpha(1);
     if (mode == LK_MODE.Pause) {
         lk_draw_pause();
+        return;
+    }
+    if (mode == LK_MODE.Lantern) {
+        lk_lantern_cards();
         return;
     }
     if (mode == LK_MODE.Boon) {
@@ -501,15 +640,92 @@ function lk_draw_overlay() {
         lk_text_center("A / D  SELECT     ENTER  TAKE", 240, 189, C_MUTED);
         return;
     }
+    lk_draw_recap();
+}
+
+function lk_recap_tip() {
+    switch (defeat_cause) {
+        case "HOSTILE BOLT": return "STEP INTO INCOMING SHOTS TO SEND THEM BACK.";
+        case "GROUND BLAST": return "LEAVE THE MARKED CIRCLE BEFORE IT FILLS.";
+        case "CROSSFIRE LANE": return "CROSS THE DASHED LINE BEFORE IT LIGHTS UP.";
+        case "CHARGE": return "WAIT FOR THE CHARGE TO LINE UP, THEN STEP SIDEWAYS.";
+    }
+    return "KEEP MOVING AS YOU FIRE. STEP PAST FOES BEFORE THEY CLOSE IN.";
+}
+
+function lk_recap_stat(_value, _label, _y) {
+    lk_text_right(string(_value), 194, _y, C_GOLD);
+    lk_text(_label, 205, _y, C_PAPER);
+}
+
+function lk_draw_recap() {
     var _win = mode == LK_MODE.Won;
     var _color = _win ? C_GOLD : C_PINK;
-    lk_panel(104, 55, 376, 217, true, _color);
-    lk_text_center(_win ? "THE KEEP IS LIT" : "THE LANTERN FELL", 240, 77, _color, true);
-    lk_ornament(147, 101, 333, C_EDGE);
-    lk_text_center("DEPTH " + string(lk_run_depth()) + "  " + contracts[run_contract].name, 240, 112, C_PAPER);
-    lk_text_center(string(rooms_cleared) + " ROOMS CLEARED   " + string(kills) + " DEFEATED", 240, 130, C_MUTED);
-    lk_button("ENTER  NEW RUN", 155, 151, 325, true);
-    lk_text_center("ESC  TITLE", 240, 190, C_MUTED);
+    lk_panel(48, 12, 432, 214, true, _color);
+    lk_ornament(64, 29, 151, _color);
+    lk_ornament(329, 29, 416, _color);
+    lk_text_center(_win ? "THE KEEP IS LIT" : "THE LANTERN FELL", 240, 22, _color, true);
+    var _contract = contracts[run_contract];
+    var _rules = player.challenge == LK_OMEN.None ? "" : "  /  " + modifier_catalog[player.challenge][0];
+    lk_text_center(_contract.name + _rules, 240, 40, _contract.tint);
+
+    // Frame the ledger with the two travellers, or an unlit lantern before the first clear.
+    var _hero = heroes[hero_id];
+    var _lit = player.lantern >= 0;
+    var _tint = _lit ? lanterns[player.lantern].tint : C_MUTED;
+    lk_rect(54, 56, 426, 162, C_INK);
+    for (var _i = 0; _i < 2; _i++) {
+        var _x = _i == 0 ? 104 : 376;
+        var _glint = _i == 0 ? _hero.tint : _tint;
+        lk_glow(_x, 101, 45, _glint, .52);
+        for (var _j = 0; _j < 8; _j++) {
+            var _spark = tick + _j * 71;
+            draw_set_alpha(.55 + .4 * dsin(_spark * 3));
+            lk_diamond(_x + (32 + _j * 7 mod 13) * (_j mod 2 ? 1 : -1),
+                136 - (_spark div 3) mod 73, 1 + (_j mod 3 == 0), _glint);
+        }
+        draw_set_alpha(1);
+    }
+    lk_shadow(104, 137, 25);
+    lk_hero_sprite(hero_id, 0, 104, 137, 1, 3);
+    lk_text_center(_hero.name, 104, 145, _hero.tint);
+    if (_lit) {
+        lk_lantern_sprite(player.lantern, 376, 101 + round(dsin(tick * 4) * 2), true);
+    } else {
+        lk_lantern_layer([-5, -8, [
+            "....22....", "...2..2...", "...2..2...", "....22....", "...2332...",
+            "..223322..", ".23333332.", "..211112..", "..211112..", "..211112..",
+            "..211112..", "..211112..", "..211112..", ".23333332.", "..222222..", "....22...."
+        ]], 376, 101, 4, [0, C_DEEP, C_EDGE, C_MUTED]);
+    }
+    lk_text_center(_lit ? lanterns[player.lantern].name : "UNLIT", 376, 145, _tint);
+    lk_text_center("DEPTH " + string(lk_run_depth()) + " / " + lk_route_stage_name(), 240, 64, C_GOLD);
+    lk_ornament(164, 82, 316, C_EDGE);
+    lk_recap_stat(kills, kills == 1 ? "ENEMY DEFEATED" : "ENEMIES DEFEATED", 90);
+    lk_recap_stat(rooms_cleared, rooms_cleared == 1 ? "ROOM CLEARED" : "ROOMS CLEARED", 107);
+    lk_recap_stat(player.shots_returned, player.shots_returned == 1 ? "SHOT RETURNED" : "SHOTS RETURNED", 124);
+    lk_recap_stat(player.lantern_uses, player.lantern_uses == 1 ? "LANTERN TRIGGER" : "LANTERN TRIGGERS", 141);
+
+    if (_win) {
+        var _feat = player.hp == player.max_hp ? "FINISHED AT FULL HEALTH" : "SURVIVED WITH " + string(player.hp) + " HP";
+        lk_text_center("8 GUARDIANS FELLED  /  " + _feat, 240, 172, C_GOLD);
+        lk_text_center(weapons[player.arms[0]].name + "  +  " + weapons[player.arms[1]].name, 240, 190, C_PAPER);
+    } else {
+        var _loss = "FELL TO " + defeat_cause;
+        for (var _i = 0; _i < array_length(enemies); _i++) {
+            var _boss = enemies[_i];
+            if (!_boss.alive || _boss.kind != LK_ENEMY.Boss) continue;
+            _loss += "  /  " + lk_guardian_name(cell) + " AT " + string(ceil(100 * _boss.hp / _boss.max_hp)) + "% HP";
+            break;
+        }
+        lk_text_center(_loss, 240, 172, _color);
+        lk_text_center(lk_recap_tip(), 240, 190, C_PAPER);
+    }
+    var _ready = tick >= recap_ready_at;
+    lk_button(pad >= 0 ? "Y  QUICK RETRY" : "R  QUICK RETRY", 48, 225, 172,
+        _ready && !lk_recap_hover(1) && !lk_recap_hover(2));
+    lk_button(pad >= 0 ? "A  NEW KEEPER" : "ENTER NEW KEEPER", 178, 225, 302, _ready && lk_recap_hover(1));
+    lk_button(pad >= 0 ? "START  TITLE" : "ESC  TITLE", 308, 225, 432, _ready && lk_recap_hover(2));
 }
 
 function lk_text_lines(_note, _limit) {

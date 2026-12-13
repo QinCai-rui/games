@@ -159,6 +159,12 @@ function lk_weapon_draw(_id, _x, _y, _angle, _scale = 1, _frame = 0) {
     }
     // The sprite grip is at (5, 8) in each 24-by-16 frame.
     var _flip = dcos(_angle) < -.05 ? -1 : 1;
+    if (!webgl_enabled) {
+        // Canvas rotates the whole atlas with draw_sprite_general. Crop and mirror instead.
+        draw_sprite_part_ext(_atlas, 0, _column * 24, _frame * 16, 24, 16,
+            round(_x - 5 * _scale * _flip), round(_y - 8 * _scale), _scale * _flip, _scale, c_white, 1);
+        return;
+    }
     var _dx = lengthdir_x(5 * _scale, _angle) + lengthdir_x(8 * _scale * _flip, _angle - 90);
     var _dy = lengthdir_y(5 * _scale, _angle) + lengthdir_y(8 * _scale * _flip, _angle - 90);
     draw_sprite_general(_atlas, 0, _column * 24, _frame * 16, 24, 16, _x - _dx, _y - _dy,
@@ -223,11 +229,6 @@ function lk_room_setpiece(_xx, _yy) {
     if (cell.kind == LK_ROOM.Boss || _shrine || cell.kind == LK_ROOM.Landing) {
         var _cy = (cell.kind == LK_ROOM.Boss ? 113 : 137) + _yy;
         var _tone = lk_theme_tint(floor_no);
-        draw_set_color(merge_color(_tone, C_PANEL, .69));
-        draw_ellipse(_x - 45, _cy - 18, _x + 45, _cy + 18, true);
-        draw_ellipse(_x - 41, _cy - 15, _x + 41, _cy + 15, true);
-        lk_diamond(_x - 46, _cy, 3, merge_color(_tone, C_PANEL, .48));
-        lk_diamond(_x + 46, _cy, 3, merge_color(_tone, C_PANEL, .48));
         if (cell.kind == LK_ROOM.Boss && cell.clear) lk_draw_portal(_x, _cy, _tone);
         if (_shrine) {
             lk_rect(_x - 13, _cy - 2, _x + 13, _cy + 3, C_DEEP);
@@ -238,6 +239,11 @@ function lk_room_setpiece(_xx, _yy) {
             lk_diamond(_x, _cy - 25 + dsin(world_tick * 4) * 2, 5, _shrine_tint);
         }
         if (cell.kind == LK_ROOM.Landing) {
+            draw_set_color(merge_color(_tone, C_PANEL, .69));
+            draw_ellipse(_x - 45, _cy - 18, _x + 45, _cy + 18, true);
+            draw_ellipse(_x - 41, _cy - 15, _x + 41, _cy + 15, true);
+            lk_diamond(_x - 46, _cy, 3, merge_color(_tone, C_PANEL, .48));
+            lk_diamond(_x + 46, _cy, 3, merge_color(_tone, C_PANEL, .48));
             lk_rect(_x - 9, _cy - 2, _x + 9, _cy + 3, C_DEEP);
             lk_actor(7, floor(world_tick / 15) mod 2, _x, _cy - 4);
             lk_glow(_x, _cy - 15, 16, C_GOLD, .33);
@@ -246,12 +252,6 @@ function lk_room_setpiece(_xx, _yy) {
     if (cell.kind == LK_ROOM.Cache) lk_chest(_x, 137 + _yy, cell.opened);
     if (cell.kind == LK_ROOM.Forge) lk_draw_forge(_xx, _yy);
     if (lk_is_waystation(cell.kind)) lk_draw_waystation(_xx, _yy);
-    if (cell.kind == LK_ROOM.Duel) {
-        var _cy = 137 + _yy;
-        draw_set_color(merge_color(C_PINK, C_EDGE, .63));
-        draw_ellipse(_x - 68, _cy - 36, _x + 68, _cy + 36, true);
-        draw_ellipse(_x - 63, _cy - 32, _x + 63, _cy + 32, true);
-    }
     if (cell.kind == LK_ROOM.Relic) {
         var _cy = 137 + _yy;
         var _tone = cell.opened ? C_MUTED : C_LILAC;
@@ -434,7 +434,8 @@ function lk_draw_player(_x, _y) {
         lk_diamond(_x + _r, _y, 2, C_PAPER);
         draw_set_alpha(1);
     }
-    var _skin = player.hurt > 3 && world_tick mod 6 < 3 ? C_PINK : c_white;
+    // Cinderstep keeps four frames of protection without taking a hit.
+    var _skin = step_left == 0 && player.hurt > 4 && world_tick mod 6 < 3 ? C_PINK : c_white;
     var _body_frame = (player.kick >= 4 || player.skill_anim > 9) ? 3 : (player.moving ? 1 + floor(world_tick / 7) mod 2 : 0);
     lk_hero_sprite(hero_id, _body_frame, _x, _y, player.facing, 1, _skin);
     var _angle = player.aim;
@@ -680,6 +681,13 @@ function lk_draw_shots(_xx, _yy) {
         var _b = shots[_i];
         var _x = round(_b.px + _xx);
         var _y = round(_b.py + _yy - (_b.friendly ? 5 : 0));
+        if (_b.kind == LK_SHOT.Relay) {
+            lk_glow(_x, _y, 9, C_GOLD, .68);
+            draw_line_width(_x, _y, _x - lengthdir_x(13, _b.angle), _y - lengthdir_y(13, _b.angle), 2);
+            lk_diamond(_x, _y, 4, C_GOLD);
+            lk_diamond(_x, _y, 2, C_PAPER);
+            continue;
+        }
         if (_b.kind == LK_SHOT.Orbit) {
             lk_glow(_x, _y, 12, C_GOLD, .45);
             lk_diamond(_x, _y, 5, C_GOLD);
@@ -724,7 +732,13 @@ function lk_draw_shots(_xx, _yy) {
         draw_line_width(_tx, _ty, _x, _y, _b.radius + 2);
         draw_set_color(_b.color);
         draw_line_width(_tx, _ty, _x, _y, max(1, _b.radius - 1));
-        lk_diamond(_x, _y, _b.radius, _b.color);
+        if (!_b.friendly && _b.kind != LK_SHOT.WispStar && _b.kind != LK_SHOT.ThornSeed) {
+            lk_diamond(_x, _y, _b.radius + 1, C_INK);
+            lk_diamond(_x, _y, _b.radius, C_PINK);
+            lk_diamond(_x, _y, max(1, _b.radius - 2), merge_color(_b.color, C_PAPER, .45));
+        } else {
+            lk_diamond(_x, _y, _b.radius, _b.color);
+        }
         lk_rect(_x, _y - 1, _x + (_b.radius > 2), _y, C_PAPER);
     }
 }
@@ -788,7 +802,7 @@ function lk_draw_effects(_xx, _yy) {
                 lk_arc_draw(_p, _xx, _yy);
                 break;
             case 3:
-                lk_hero_sprite(hero_id, 3, _x, _y, _p.angle, 1, C_PINK, _ratio * .42);
+                lk_hero_sprite(hero_id, 3, _x, _y, _p.angle, 1, _p.color, _ratio * .42);
                 break;
             case 2:
                 var _r = _p.size * (.84 + (1 - _ratio) * .18);
@@ -800,6 +814,18 @@ function lk_draw_effects(_xx, _yy) {
                 }
                 break;
         }
+    }
+    if (!cell.clear) {
+        draw_set_alpha(1);
+        var _x = round(player.px + _xx);
+        var _y = round(player.py + _yy - 26);
+        var _marker = step_left > 0 ? C_MINT : C_GOLD;
+        lk_line(_x - 4, _y - 2, _x, _y + 2, C_INK);
+        lk_line(_x, _y + 2, _x + 4, _y - 2, C_INK);
+        lk_line(_x - 3, _y - 3, _x, _y, C_INK);
+        lk_line(_x, _y, _x + 3, _y - 3, C_INK);
+        lk_line(_x - 3, _y - 4, _x, _y - 1, _marker);
+        lk_line(_x, _y - 1, _x + 3, _y - 4, _marker);
     }
     for (var _i = 0; _i < array_length(floaters); _i++) {
         var _f = floaters[_i];
@@ -819,8 +845,21 @@ function lk_draw_game() {
         var _sanctum = cell.kind == LK_ROOM.Boss || cell.kind == LK_ROOM.Gauntlet || cell.kind == LK_ROOM.Duel;
         draw_sprite_part(spr_late_arenas, 0, (floor_no - 3) * 480, _sanctum * 270, 480, 270, _xx, _yy);
     }
+    // One 480x270 inlay per room; special rooms own their walls and floor.
+    // Atlas order: tools/render_inlays.py, four columns, guardians by biome.
+    var _inlay = -1;
+    if (cell.kind == LK_ROOM.Boss) _inlay = depth_no == 0 ? 0 : 7 + floor_no;
+    else if (cell.kind == LK_ROOM.Gauntlet) _inlay = 2;
+    else if (cell.kind == LK_ROOM.Duel) _inlay = 3;
+    else if (lk_is_shrine(cell.kind) || cell.kind == LK_ROOM.Relic) _inlay = 4;
+    else if (depth_no == 1) _inlay = 1; // Mossvault
+    else if (depth_no == 3) _inlay = 5; // Cinder Halls
+    else if (depth_no == 5) _inlay = 6; // The Hollow
+    if (_inlay >= 0) {
+        draw_sprite_part(spr_inlays, 0, (_inlay mod 4) * 480, (_inlay div 4) * 270, 480, 270, _xx, _yy);
+    }
     lk_draw_room_lighting(_xx, _yy);
-    lk_draw_border_detail(_xx, _yy);
+    if (_inlay < 0) lk_draw_border_detail(_xx, _yy);
     var _accent = [C_GOLD, C_PINK, C_LILAC, C_BLUE, C_GOLD][floor_no];
     for (var _i = 0; _i < 4; _i++) {
         lk_draw_gate(_i, _xx, _yy);
@@ -838,6 +877,7 @@ function lk_draw_game() {
     lk_draw_route_marker(_xx, _yy);
     lk_draw_rupture_vents(_xx, _yy);
     lk_draw_seals(_xx, _yy);
+    lk_draw_volley(_xx, _yy);
     for (var _i = 0; _i < array_length(fields); _i++) lk_field_draw(fields[_i], _xx, _yy);
     lk_draw_loot(_xx, _yy);
     var _depths = [{py: player.py, px: player.px, kind: 0, ref: player}];
@@ -866,6 +906,7 @@ function lk_draw_game() {
             case 4: lk_draw_commission_case(_xx, _yy); break;
         }
     }
+    if (player.lantern >= 0) lk_lantern_draw(_xx, _yy);
     lk_draw_shots(_xx, _yy);
     if (mode == LK_MODE.Play && boss_intro == 0) lk_draw_reticle(_xx, _yy);
     lk_draw_effects(_xx, _yy);

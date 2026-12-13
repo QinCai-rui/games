@@ -98,9 +98,8 @@ function lk_route_door_hint(_dir) {
             var _variant = lk_route_variant();
             var _reward = _variant == 1 ? "FITTED WEAPON" : (_variant == 2 ? "+2 WEAPON" : "WEAPON");
             return "ELITE / " + _reward;
-        case LK_ROUTE_ROOM.Fork:
-        case LK_ROUTE_ROOM.Low:
-            return "SIDE ROUTE";
+        case LK_ROUTE_ROOM.Fork: return "SIDE ROUTE";
+        case LK_ROUTE_ROOM.Low: return _target.clear ? "SIDE / CLEARED" : "SIDE ROUTE";
         case LK_ROUTE_ROOM.Shortcut:
             var _passage = undefined;
             for (var _i = 0; _i < 4; _i++) {
@@ -113,6 +112,7 @@ function lk_route_door_hint(_dir) {
         case LK_ROUTE_ROOM.Toll:
             return _target.toll_paid ? "SHORTCUT / PAID" : "SHORTCUT / " + string(LK_SHORTCUT_COST) + "G";
         case LK_ROUTE_ROOM.Trial:
+            if (_target.clear) return "TRIAL / CLEARED";
             return variable_struct_exists(_target, "route_mark") ? "SLUICE TRIAL / SPINDLE" : "TRIAL / WEAPON + RELIC";
         case LK_ROUTE_ROOM.CircuitReward:
             return lk_route_door_available(_dir) ? "RELIQUARY" : "TRIAL REQUIRED";

@@ -19,6 +19,9 @@ function lk_forged_fire_step() {
         _charge = 0;
         player.forged_charge = 0;
     }
+    // Never start an automatic attack in a wave gap or carry held fire past
+    // a clear. A charge in progress still belongs to the actual release.
+    if (_charge == 0 && !manual_fire && (cell.clear ? auto_fire_blocked : is_undefined(player.target))) return;
     if (_limit == 0) {
         if (fire_held && player.fire_wait == 0) lk_fire();
         return;

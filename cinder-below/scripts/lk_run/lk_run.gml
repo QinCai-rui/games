@@ -1,4 +1,4 @@
-enum LK_MODE { Title, Select, Play, Pause, Boon, Dead, Won, Journal, Contract }
+enum LK_MODE { Title, Select, Play, Pause, Boon, Dead, Won, Journal, Contract, Lantern }
 enum LK_ROOM { Landing, Fight, Cache, Shop, Shrine, Boss, Gauntlet, Relic, Forge, SparkShrine, Armory, SupplyPost, TemperRelay, Duel, Passage }
 enum LK_LOOT { Coin, Energy, Heart, Weapon }
 enum LK_ENEMY {
@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.11.0+dev"
+#macro LK_VERSION "1.12.0+dev"
 
 function lk_input() {
     pad = -1;
@@ -67,11 +67,21 @@ function lk_input() {
     var _speed = point_distance(0, 0, move_x, move_y);
     if (_speed < 0.20) { move_x = 0; move_y = 0; }
     if (_speed > 1) { move_x /= _speed; move_y /= _speed; }
+    if (!mouse_check_button(mb_left)) pointer_fire_blocked = false;
+    if (pointer_fire_blocked) pointer_fire = false;
     manual_fire = pointer_fire || point_distance(0, 0, aim_x, aim_y) > 0.28;
-    explicit_fire_held = pointer_fire || keyboard_check(vk_space)
+    auto_fire_held = keyboard_check(vk_space)
         || (_pad && (gamepad_button_check(pad, gp_shoulderr) || gamepad_button_check(pad, gp_shoulderrb)));
+    if (!auto_fire_held) auto_fire_blocked = false;
+    explicit_fire_held = pointer_fire || auto_fire_held;
     fire_held = explicit_fire_held || manual_fire;
+    if (fire_release_required) {
+        fire_release_required = fire_held;
+        fire_held = false;
+        explicit_fire_held = false;
+    }
     skill_pressed = keyboard_check_pressed(ord("Q")) || (_pad && gamepad_button_check_pressed(pad, gp_shoulderl));
+    step_pressed = keyboard_check_pressed(vk_shift) || (pointer_inside && mouse_check_button_pressed(mb_right)) || (_pad && gamepad_button_check_pressed(pad, gp_face2));
     interact_pressed = keyboard_check_pressed(ord("E")) || (_pad && gamepad_button_check_pressed(pad, gp_face1));
     swap_pressed = keyboard_check_pressed(vk_tab) || (pointer_inside && (mouse_wheel_up() || mouse_wheel_down()))
         || (_pad && gamepad_button_check_pressed(pad, gp_face3));
@@ -82,6 +92,8 @@ function lk_save() {
     ini_write_real("runs", "best_depth", best_floor);
     ini_write_real("runs", "expanded_wins", wins);
     ini_write_real("settings", "muted", muted);
+    ini_write_real("settings", "music_level", music_level);
+    ini_write_real("settings", "sfx_level", sfx_level);
     ini_write_real("settings", "tour", tour_next_run);
     ini_write_real("settings", "tour_skipped_seed", tour_skipped_seed);
     ini_write_real("runs", "started", runs_started);
@@ -105,28 +117,54 @@ function lk_save() {
 }
 
 function lk_sound(_sound, _pitch = 1) {
-    if (!muted) {
-        var _instance = audio_play_sound(_sound, 2, false);
-        audio_sound_pitch(_instance, _pitch);
+    if (muted || sfx_level == 0) return;
+    // Instance gain multiplies each sound resource's own mix level.
+    var _gain = sfx_level * .25;
+    if (_sound == snd_fire) {
+        _gain *= .78;
+    } else if (_sound == snd_hit) {
+        if (tick - sfx_hit_at < 3) return;
+        sfx_hit_at = tick;
+        _gain *= .72;
+    } else if (_sound == snd_kill) {
+        if (tick - sfx_kill_at < 3) return;
+        sfx_kill_at = tick;
+    } else if (_sound == snd_pick && _pitch == 1.32) {
+        // Only coins use this pitch. Never suppress a heart or weapon pickup.
+        if (tick - sfx_coin_at < 4) return;
+        sfx_coin_at = tick;
     }
+    var _instance = audio_play_sound(_sound, 2, false, _gain);
+    if (_instance != -1) audio_sound_pitch(_instance, _pitch);
 }
 
 function lk_music() {
     if (muted) {
-        for (var _i = 0; _i < array_length(music_voices); _i++) audio_stop_sound(music_voices[_i].id);
-        music_voices = [];
+        for (var _i = 0; _i < array_length(music_voices); _i++) {
+            var _voice = music_voices[_i];
+            audio_stop_sound(_voice.id);
+            if (_voice.layer_id != -1) audio_stop_sound(_voice.layer_id);
+        }
+        if (array_length(music_voices) > 0) music_voices = [];
         music_fade_in = 0;
         return;
     }
 
     var _track = snd_title;
-    if (mode == LK_MODE.Play || mode == LK_MODE.Pause || mode == LK_MODE.Boon) {
-        _track = cell.kind == LK_ROOM.Boss && !cell.clear
-            ? (floor_no == 4 ? snd_boss_crown : snd_boss)
-            : [snd_music, snd_cinder, snd_hollow, snd_glassfen, snd_reliquary][floor_no];
+    var _layer = -1;
+    var _combat = false;
+    var _duck = mode == LK_MODE.Pause || mode == LK_MODE.Boon || mode == LK_MODE.Lantern;
+    if (mode == LK_MODE.Play || _duck) {
+        if (cell.kind == LK_ROOM.Boss && !cell.clear) {
+            _track = floor_no == 4 ? snd_boss_crown : snd_boss;
+        } else {
+            _track = music_tracks[floor_no];
+            _layer = music_layers[floor_no];
+            _combat = !cell.clear;
+        }
     }
     var _seconds = clamp(delta_time * .000001, 0, .05);
-    var _volume = (mode == LK_MODE.Pause || mode == LK_MODE.Boon) ? .35 : .82;
+    var _volume = _duck ? .35 : .82;
     music_gain += clamp(_volume - music_gain, -_seconds * 1.3, _seconds * 1.3);
     var _step = _seconds / 1.8;
     music_fade_in = min(1, music_fade_in + _step);
@@ -136,50 +174,105 @@ function lk_music() {
         var _voice = music_voices[_i];
         var _current = _voice.track == _track;
         _voice.fade = clamp(_voice.fade + (_current ? _step : -_step), 0, 1);
-        if ((!_current && _voice.fade == 0) || !audio_is_playing(_voice.id)) {
+        if ((!_current && _voice.fade == 0) || !audio_is_playing(_voice.id)
+            || (_voice.layer_id != -1 && !audio_is_playing(_voice.layer_id))) {
             audio_stop_sound(_voice.id);
+            if (_voice.layer_id != -1) audio_stop_sound(_voice.layer_id);
             array_delete(music_voices, _i, 1);
             continue;
+        }
+        if (_voice.layer_id != -1) {
+            _voice.intensity = clamp(_voice.intensity + (_current && _combat ? 2 : -1) * _seconds, 0, 1);
         }
         _found = _found || _current;
         _voice.gain = dsin(_voice.fade * 90);
         _power += sqr(_voice.gain);
     }
     if (!_found) {
-        var _instance = audio_play_sound(_track, 0, true);
-        audio_sound_gain(_instance, 0, 0);
-        array_push(music_voices, {id: _instance, track: _track, fade: 0, gain: 0, applied: 0});
+        // Start both loops together, even in safe rooms. Protect the pair above SFX.
+        var _instance = audio_play_sound(_track, 5, true, 0);
+        var _layer_id = _layer == -1 ? -1 : audio_play_sound(_layer, 5, true, 0);
+        if (_instance == -1 || (_layer != -1 && _layer_id == -1)) {
+            if (_instance != -1) audio_stop_sound(_instance);
+            if (_layer_id != -1) audio_stop_sound(_layer_id);
+        } else {
+            array_push(music_voices, {id: _instance, track: _track, fade: 0, gain: 0, applied: 0,
+                layer_id: _layer_id, intensity: 0, layer_applied: 0});
+        }
     }
-    // Keep overlapping tracks near the same perceived level during a crossfade.
-    var _mix = music_gain * dsin(music_fade_in * 90) / sqrt(max(.0001, _power));
+    // Crossfade whole scores, not individual stems. A silent layer costs no headroom.
+    var _mix = music_level * .25 * music_gain * dsin(music_fade_in * 90) / sqrt(max(.0001, _power));
     for (var _i = 0; _i < array_length(music_voices); _i++) {
         var _voice = music_voices[_i];
         var _gain = _voice.gain * _mix;
-        if (abs(_gain - _voice.applied) < .0001) continue;
-        audio_sound_gain(_voice.id, _gain, 22);
-        _voice.applied = _gain;
+        if (_voice.layer_id != -1) {
+            var _pulse = sqr(_voice.intensity) * (3 - 2 * _voice.intensity);
+            var _layer_gain = _gain * _pulse;
+            if (_layer_gain != _voice.layer_applied) {
+                audio_sound_gain(_voice.layer_id, _layer_gain, 22);
+                _voice.layer_applied = _layer_gain;
+            }
+            _gain *= 1 - .1 * _pulse;
+        }
+        if (_gain != _voice.applied) {
+            audio_sound_gain(_voice.id, _gain, 22);
+            _voice.applied = _gain;
+        }
     }
 }
 
-function lk_begin_run() {
+function lk_end_run(_cause = "") {
+    mode = _cause == "" ? LK_MODE.Won : LK_MODE.Dead;
+    defeat_cause = _cause;
+    recap_ready_at = tick + 24;
+    if (mode == LK_MODE.Won) wins += 1;
+    total_kills += kills;
+    lk_save();
+    lk_discard_checkpoint();
+}
+
+function lk_recap_hover(_index) {
+    var _left = 48 + 130 * _index;
+    return pointer_inside && point_in_rectangle(pointer_x, pointer_y, _left, 225, _left + 124, 249);
+}
+
+function lk_recap_input() {
+    // Let the final attack settle. Space is fire, not a recap confirmation.
+    if (tick < recap_ready_at) return;
+    if (keyboard_check_pressed(ord("R")) || (pad >= 0 && gamepad_button_check_pressed(pad, gp_face4))
+        || (pointer_click && lk_recap_hover(0))) {
+        lk_begin_run(true);
+    } else if (keyboard_check_pressed(vk_enter) || (pad >= 0 && gamepad_button_check_pressed(pad, gp_face1))
+        || (pointer_click && lk_recap_hover(1))) {
+        mode = LK_MODE.Select;
+    } else if (back_pressed || (pointer_click && lk_recap_hover(2))) {
+        mode = LK_MODE.Title;
+    } else return;
+    lk_sound(snd_click);
+}
+
+function lk_begin_run(_retry = false) {
     var _hero = heroes[hero_id];
     var _arms = lk_keeper_arms(hero_id, use_alt_loadout);
+    var _challenge = _retry ? player.challenge : lk_modifier_choice(chosen_contract, chosen_modifier);
+    fire_release_required = fire_held;
     tour_skipped_seed = -1;
     player = {
         px: 240, py: 155, hp: _hero.hp, max_hp: _hero.hp,
         armor: _hero.armor, max_armor: _hero.armor, energy: 100, max_energy: 100,
         regen: 0, hurt: 0, ward: 0, breaker_echo_radius: 0, fire_wait: 0, kick: 0, facing: 1, aim: 0, moving: false,
         skill_wait: 0, skill_time: 0, guard: 0, skill_anim: 0, target: undefined, dash_time: 0, dash_x: 0, dash_y: 0,
-        arms: [_arms[0], _arms[1]], slot: 0, coins: 0,
+        arms: [_arms[0], _arms[1]], alt_kit: _arms[0] != _hero.arms[0], slot: 0, coins: 0, lantern: -1,
+        shots_returned: 0, lantern_uses: 0,
         damage_scale: 1, haste: 1, move_pace: _hero.speed,
         relics: array_create(array_length(relic_catalog), 0), knot_spent: false,
         temper: [0, 0], boons: [], tide: 0, fury: 0, traits: [false, false, false],
         charged_shot: false, fire_number: 0, pilgrim_stage: 0,
         tour: {enabled: tour_next_run, seen: 0},
-        challenge: lk_modifier_choice(chosen_contract, chosen_modifier)
+        challenge: _challenge
     };
     lk_armory_restore();
-    lk_contract_setup();
+    lk_contract_setup(_retry);
     runs_started += 1;
     if (run_contract == LK_CONTRACT.Delve) delves_started += 1;
     weapon_found[_arms[0]] = true;
@@ -190,8 +283,8 @@ function lk_begin_run() {
     rooms_cleared = 0;
     kills = 0;
     world_tick = 0;
-    lk_start_floor();
     mode = LK_MODE.Play;
+    lk_start_floor();
 }
 
 function lk_new_room(_gx, _gy, _kind) {
@@ -415,11 +508,15 @@ function lk_enter_room(_index, _entry) {
     lk_reset_room_objective();
     hazard_wait = lk_rupture_room() ? 108 + cell.seed mod 36 : 145 + cell.seed mod 68;
     if (cell.kind == LK_ROOM.Fight && cell.encounter == LK_FIGHT.FloodPulse) hazard_wait = 78;
+    if (lk_volley_room()) hazard_wait = 85 + cell.seed mod 32;
     hazard_side = cell.seed mod 2;
+    hazard_event = 0;
+    wall_volley = undefined;
     wave_wait = -1;
     shaking = 0;
     hit_stop = 0;
     buffered_skill = false;
+    buffered_step = false;
     buffered_swap = false;
     buffered_interact = false;
     charge_sound_at = -30;
@@ -429,6 +526,11 @@ function lk_enter_room(_index, _entry) {
     player.px = 240;
     player.py = 183;
     player.dash_time = 0;
+    step_left = 0;
+    step_wait = 0;
+    step_caught = 0;
+    return_flash_until = 0;
+    step_angle = 0;
     player.tide = 0;
     player.target = undefined;
     player.hurt = max(22, player.hurt);
@@ -442,6 +544,7 @@ function lk_enter_room(_index, _entry) {
         case 2: player.px = 77; player.py = KEEP_MID_Y; break;
         case 3: player.py = 81; break;
     }
+    lk_lantern_reset();
     if (!cell.visited) {
         if (!cell.clear && cell.kind == LK_ROOM.Fight && lk_boon_rank(LK_BOON.Pilgrim)
             && (!variable_struct_exists(player, "pilgrim_stage") || player.pilgrim_stage != lk_run_depth())) {
@@ -459,13 +562,14 @@ function lk_enter_room(_index, _entry) {
     guardian_started_at = world_tick;
     guardian_hits = 0;
     if (!cell.clear) {
+        auto_fire_blocked = false;
         if (cell.kind == LK_ROOM.Boss) {
             boss_intro = LK_BOSS_INTRO;
             banner_time = 0;
             player.moving = false;
             lk_spawn_wave();
         } else {
-            wave_wait = 48;
+            wave_wait = 30;
         }
     }
 }
@@ -529,6 +633,22 @@ function lk_move(_body, _dx, _dy, _r, _player = false) {
     var _y = _body.py + _dy;
     if (lk_keep_bounds(_x, _body.py, _r, _player) && is_undefined(lk_prop_at(_x, _body.py, _r))) _body.px = _x;
     if (lk_keep_bounds(_body.px, _y, _r, _player) && is_undefined(lk_prop_at(_body.px, _y, _r))) _body.py = _y;
+}
+
+function lk_door_assist() {
+    // Only correct a straight outward walk. Leave wall-following and diagonals alone.
+    if (door_cooldown > 0) return;
+    if (move_y == 0 && move_x != 0 && abs(player.py - KEEP_MID_Y) <= 27) {
+        var _near = move_x > 0 ? player.px >= KEEP_RIGHT - 15 : player.px <= KEEP_LEFT + 15;
+        if (_near && lk_door_open(move_x > 0 ? 0 : 2)) {
+            lk_move(player, 0, clamp(KEEP_MID_Y - player.py, -2, 2), 5, true);
+        }
+    } else if (move_x == 0 && move_y != 0 && abs(player.px - 240) <= 27) {
+        var _near = move_y > 0 ? player.py >= KEEP_BOTTOM - 15 : player.py <= KEEP_TOP + 15;
+        if (_near && lk_door_open(move_y > 0 ? 1 : 3)) {
+            lk_move(player, clamp(240 - player.px, -2, 2), 0, 5, true);
+        }
+    }
 }
 
 function lk_check_door() {
@@ -633,7 +753,8 @@ function lk_interaction() {
         for (var _i = 0; _i < 3; _i++) {
             var _item = lk_shop_item(_i);
             if (!cell.bought[_i] && point_distance(player.px, player.py, _item.px, _item.py) < _distance) {
-                return {kind: "shop", index: _i, label: _item.name + " / " + string(_item.price) + "G"};
+                return {kind: "shop", index: _i, label: _item.name + " / " + string(_item.price) + "G",
+                    detail: _i == 2 ? lk_weapon_details(cell.stock, cell.stock_temper, true) : ""};
             }
         }
     }
@@ -788,11 +909,7 @@ function lk_interact(_action) {
         case "portal":
             _sound = snd_portal;
             if (depth_no == array_length(stage_names) - 1 && run_contract != LK_CONTRACT.Endless) {
-                mode = LK_MODE.Won;
-                wins += 1;
-                total_kills += kills;
-                lk_save();
-                lk_discard_checkpoint();
+                lk_end_run();
             } else {
                 depth_no += 1;
                 if (depth_no >= array_length(stage_names)) {

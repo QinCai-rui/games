@@ -2,14 +2,16 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy>=2,<3"]
 # ///
-"""Render the eight music loops for Cinder Below.
+"""Render the score and Cinderstep catch for Cinder Below.
 
-Outputs 8 WAV files matching GameMaker's sounds/ layout under --output:
+Outputs WAV files matching GameMaker's sounds/ layout under --output:
   snd_title, snd_music, snd_cinder, snd_hollow,
-  snd_glassfen, snd_reliquary, snd_boss, snd_boss_crown
+  snd_glassfen, snd_reliquary, snd_boss, snd_boss_crown,
+  five snd_pulse_* combat layers and snd_catch
 
 Run:
   uv run tools/render_score.py --cache .gmcache/piano --output .gmcache/score
+  Add --layers-only to render just the synth-only combat layers and catch offline.
 
 Piano samples: University of Iowa Electronic Music Studios, Steinway B
 (unrestricted project use).
@@ -234,7 +236,9 @@ class Score:
             elif kind == "anvil":
                 # Subtle metallic ping for Cinder Halls
                 sig = (0.45 * np.sin(TAU * 620 * t) + 0.30 * np.sin(TAU * 1490 * t) + 0.15 * noise) * np.exp(-t * 28)
-            else:  # hat / brush
+            elif kind == "brush":
+                sig = 0.22 * (noise - np.roll(noise, 8)) * envelope(t, 0.024, 0.15)
+            else:  # hat
                 sig = (noise - np.r_[0, noise[:-1]]) * np.exp(-t * 48) * 0.14
             pan = 0.18 if kind in ("hat", "anvil") else (-0.14 if kind == "tom" else 0.0)
             self.place(
@@ -424,6 +428,10 @@ PULSE_GLASS     = ((0.0, "kick", 0.42), (2.0, "rim", 0.26), (3.5, "hat", 0.22))
 PULSE_RELIQUARY = ((0.0, "kick", 0.60), (1.5, "tom", 0.44), (2.5, "rim", 0.38), (3.5, "hat", 0.26))
 
 
+def exploration_chords(opening, bridge):
+    return (*opening, *opening[:2], IV, V, *bridge, *opening[:2], IV, M)
+
+
 def render_exploration(
     piano, output: Path, name: str, bpm: float, root: int,
     voices: tuple[str, str], opening, bridge, motif_set, groove, drum_level: float,
@@ -432,7 +440,7 @@ def render_exploration(
     score = Score(bars=16, bpm=bpm, piano=piano, beats_per_bar=4)
     lead_voice, shimmer_voice = voices
     m_a, m_b, m_c, m_d = motif_set
-    chords = list(opening) + list(opening[:2]) + [IV, V] + list(bridge) + list(opening[:2]) + [IV, M]
+    chords = exploration_chords(opening, bridge)
 
     if sparse:
         lines = (
@@ -498,7 +506,203 @@ def render_exploration(
 
 
 # ---------------------------------------------------------------------------
-# 3. GUARDIAN TRACKS — High-contrast combat energy
+# 3. COMBAT LAYERS — Same bar clock and changes as exploration. Leave the kick
+#    and the downbeat bass to the base track, even in the return.
+# ---------------------------------------------------------------------------
+TITLE_CALL = (0, 7, 5, 7, 10)  # D A G A C, relative to a minor chord
+
+
+class PulseBar:
+    """Sixteenth-note positions, with pitches relative to this bar's chord."""
+
+    def __init__(self, score, bar, root, chord):
+        offset, self.third, self.fifth = chord
+        self.bass = root + offset
+        self.score = score
+        self.bar = bar
+        self.level = (0.92, 1.02, 0.78, 1.11)[bar // 4]
+
+    def line(self, kind, gain, steps, intervals, gate=0.24, octave=12):
+        for i, (step, interval) in enumerate(zip(steps, intervals, strict=True)):
+            accent = 1 if i == 0 else (0.88 if step % 2 == 0 else 0.69)
+            beat = self.bar * 4 + step / 4
+            pitch = self.bass + octave + interval
+            level = self.level * gain * accent
+            if kind == "cello":
+                # Short detached strokes instead of the exploration pad's long release.
+                n = round((gate * self.score.beat + 0.09) * RATE)
+                stroke = self.score.voice(kind, pitch, gate * self.score.beat)[:n]
+                self.score.place(beat, stroke * envelope(np.arange(n) / RATE, 0.002, 0.11), level, send=0.14)
+            else:
+                self.score.note(beat, pitch, gate, level, kind=kind, send=0.12 if kind == "bass" else 0.24)
+
+    def hits(self, kind, gain, *steps):
+        pattern = [(step / 4, kind, 1 if i == 0 else (0.82 if step % 2 == 0 else 0.56))
+                   for i, step in enumerate(steps)]
+        self.score.drums(self.bar, pattern, self.level * gain)
+
+
+def moss(p):
+    # Soft hand drum rolls under the piano; the higher pluck answers in its gaps.
+    b, t, f = p.bar, p.third, p.fifth
+    if b == 15:
+        p.line("wood", .13, (2, 5, 8), (f, t, 0))
+        p.hits("tom", .15, 10, 13, 14, 15)
+    elif 8 <= b < 12:
+        p.hits("tom", .14, 2, 8, 9)
+        if b == 10:
+            p.line("pluck", .13, (0, 3, 6, 10, 12), TITLE_CALL, gate=.4)
+        elif b == 11:
+            p.hits("rim", .12, 12, 14, 15)
+        else:
+            p.line("wood", .14, (1, 6, 11), (12, f, t), gate=.48)
+    else:
+        p.hits("tom", .145, 3, 6, 7, 11 if b < 4 else 12)
+        if b in (3, 7):
+            p.line("pluck", .125, (2, 4, 7, 9), (12, f, t, 0))
+            p.hits("tom", .12, 13, 14, 15)
+        elif b in (1, 5, 13):
+            p.line("pluck", .125, (0, 3, 6, 8, 12), (0, f, 5, f, 12), gate=.35)
+            p.line("wood", .094, (10, 14), (t, f))
+        else:
+            p.line("wood", .14, (1, 5, 9, 14), (0, f, t, f) if b < 4 else (f, 12, f, t))
+            if b in (4, 12):
+                p.line("pluck", .091, (3, 6, 8, 11, 13), TITLE_CALL, octave=0)
+
+
+def cinder(p):
+    # Hammer in the holes around the base's anvil (step 6), with a sprung bass.
+    b, t, f = p.bar, p.third, p.fifth
+    if b in (3, 7, 11, 15):
+        p.line("bass", .11, (2, 5, 7), (12, f, t), gate=.16, octave=0)
+        p.hits("anvil", .135, 4, 9, 12, 13)
+        if b != 15:
+            p.line("pluck", .10, (11, 14, 15), (t, f, 12))
+    elif 8 <= b < 11:
+        p.hits("anvil", .14, 0, 3, 8)
+        p.line("bass", .11, (3, 10), (f, 12), gate=.48, octave=0)
+        if b == 10:
+            p.line("brass", .078, (1, 4, 7, 10, 13), TITLE_CALL)
+    else:
+        if b in (4, 5, 6):
+            p.line("bass", .105, (1, 6, 9, 14), (f, 12, f, t), gate=.18, octave=0)
+            p.hits("anvil", .14, 3, 8, 11, 13)
+        else:
+            p.line("bass", .11, (2, 5, 8, 11, 14), (12, f, 12, t, 12), gate=.14, octave=0)
+            p.hits("anvil", .15, 3, 7, 12)
+        p.hits("hat", .19, 1, 9, 15)
+        if b in (1, 5, 13):
+            p.line("pluck", .085, (0, 3, 6, 9, 14), TITLE_CALL)
+        elif b >= 12:
+            p.line("brass", .07, (3, 7, 13), (t, f, 12), gate=.14)
+
+
+def hollow(p):
+    # Alternating low bow strokes at twice the walking pace of the 64 BPM bed.
+    b, t, f = p.bar, p.third, p.fifth
+    if b in (7, 11, 15):
+        p.line("cello", .13, (0, 2, 4, 6), (12, f, t, 0), gate=.29)
+        p.hits("brush", .155, 2, 7, 14)
+        if b != 15:
+            p.line("pluck", .087, (12, 13, 15), (0, t, f))
+    elif 8 <= b < 11:
+        p.line("cello", .13, (0, 6, 10), (f, 12, t), gate=.79, octave=0)
+        p.hits("brush", .18, 3, 4, 11, 12)
+    else:
+        p.hits("brush", .165, 1, 4, 7, 9, 12, 15)
+        if b in (0, 4, 12):
+            p.line("cello", .125, (0, 2, 4, 6, 10), TITLE_CALL, gate=.3)
+            p.line("cello", .094, (8, 12, 14), (12, f, t), gate=.19, octave=0)
+        elif b in (3, 5, 6):
+            p.line("cello", .126, (0, 2, 5, 6, 8, 12, 14), (f, 12, t, f, 0, t, f), gate=.21, octave=0)
+        else:
+            p.line("cello", .12, (0, 2, 4, 6, 8, 10, 14), (0, f, t, f, 12, f, t), gate=.29)
+        if b >= 12:
+            p.hits("rim", .10, 3, 11)
+            p.line("pluck", .07, (3, 9, 13), (f, 12, f), gate=.13)
+
+
+def glassfen(p):
+    # Pairs of skipping rim taps; keep chimes below the glass lead or wait for
+    # a rest in the sparse melody before letting them ring in the upper octave.
+    b, t, f = p.bar, p.third, p.fifth
+    if b in (3, 7, 11, 15):
+        p.hits("rim", .16, 2, 3, 9, 11, 12)
+        p.line("wood", .12, (1, 6, 10), (f, t, 0))
+        if b != 3:
+            p.line("glass", .064, (6, 13), (12, f), gate=.35)
+    elif 8 <= b < 11:
+        p.hits("rim", .14, 5, 6, 13, 14)
+        if b == 9:
+            p.line("glass", .084, (0, 7, 12), (0, t, f), gate=.46, octave=24)
+        else:
+            p.line("pluck", .12, (2, 5, 10, 13), (0, f, t, 12))
+    else:
+        if b in (4, 5, 6):
+            p.hits("rim", .16, 0, 3, 4, 10, 13)
+            p.line("wood", .116, (2, 7, 9, 14), (12, t, f, 0))
+        else:
+            p.hits("rim", .16, 2, 5, 6, 11, 12, 15)
+            p.line("wood", .12, (0, 3, 7, 10, 13), (0, f, t, f, 12))
+        if b in (4, 13):
+            p.line("glass", .072, (1, 4, 6, 9, 12), TITLE_CALL if b == 4 else (0, f, t, f, 12), octave=24)
+        elif b in (1, 2, 6):
+            p.line("glass", .078, (2, 8, 11), (12, f, t), gate=.38)
+        else:
+            p.line("glass", .056, (5, 12), (t, f), gate=.16)
+
+
+def reliquary(p):
+    # The Crown's dotted fanfare emerges from a march in broken triads.
+    b, t, f = p.bar, p.third, p.fifth
+    if b in (7, 11, 15):
+        p.hits("tom", .16, 1, 4, 8, 10, 11)
+        p.line("brass", .098, (0, 4, 8), (12, t, f), gate=.42)
+        if b != 15:
+            p.hits("snare", .105, 13, 14, 15)
+    elif 8 <= b < 11:
+        p.line("cello", .11, (0, 6, 12), (0, f, t), gate=.72)
+        p.hits("tom", .16, 3, 9, 10)
+        if b == 9:
+            p.line("brass", .09, (2, 7, 10), (12, f, 0), gate=.34)
+    else:
+        p.hits("tom", .14, 2, 7, 9, 13)
+        if 4 <= b < 7:
+            p.line("pluck", .116, (0, 2, 3, 6, 8, 11, 14), (12, f, t, 0, t, f, 12))
+            p.hits("snare", .10, 4, 12)
+        else:
+            p.line("pluck", .12, (0, 3, 6, 8, 11, 14), (0, t, f, 12, f, t))
+        if b in (0, 4, 12):
+            p.line("brass", .082, (0, 3, 6, 9, 12), TITLE_CALL, gate=.31, octave=12 if b == 12 else 0)
+        elif b in (1, 5, 13):
+            p.line("brass", .08, (2, 5, 12), (f, t, 0), gate=.39)
+        if b >= 12:
+            p.hits("snare", .12, 4, 11, 12)
+
+
+def render_layer(output, arrange, bpm, root, opening, bridge):
+    chords = exploration_chords(opening, bridge)
+    score = Score(bars=len(chords), bpm=bpm, piano={})
+    for bar, chord in enumerate(chords):
+        arrange(PulseBar(score, bar, root, chord))
+    score.write(output, f"pulse_{arrange.__name__}", stereo=False, rms_db=-27,
+                reverb_scale=.68, warmth_hz=5800)
+
+
+def render_catch(output):
+    # A dry snap and a fast rising fifth, with no wrapped release or room tail.
+    score = Score(bars=1, beats_per_bar=1, bpm=200, piano={})
+    score.drums(0, [(0, "rim", .72), (0, "hat", .7)], .62)
+    for start, pitch, level in ((0, 86, .35), (.25, 93, .42)):
+        n = score.length - round(start * score.length)
+        t = np.arange(n) / RATE
+        glass = score.voice("glass", pitch, .04)[:n]
+        score.place(start, glass * envelope(t, .001, .09) * np.exp(-t * 9), level)
+    score.write(output, "catch", stereo=False, rms_db=-19, reverb_scale=0)
+
+
+# ---------------------------------------------------------------------------
+# 4. GUARDIAN TRACKS — High-contrast combat energy
 #    snd_boss: urgent hunting pulse (146 BPM, A minor)
 #    snd_boss_crown: regal final-guardian transformation of the title's D-A-G-A-C
 #                    motif (154 BPM, D minor / Phrygian) with bar 11 tension break
@@ -604,10 +808,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--layers-only", action="store_true", help="Skip piano loading and the eight base scores")
     args = parser.parse_args()
-
-    piano = load_piano(args.cache)
-    render_title(piano, args.output)
 
     explorations = (
         ("music",     94,  38, ("piano", "wood"),  (M, VII, VI, V),  (VI, VII, M, III), (MOSS_A, MOSS_B, MOSS_C, MOSS_D), PULSE_MOSS,      0.10, True,  -25.2, False),
@@ -616,11 +818,18 @@ def main():
         ("glassfen",  80,  43, ("glass", "felt"),  (M, III, VII, IV),(VI, VII, M, V),   (GLAS_A, GLAS_B, GLAS_C, GLAS_D), PULSE_GLASS,     0.07, False, -24.8, True),
         ("reliquary", 90,  38, ("piano", "pluck"), (M, DIM, II, V),  (VI, II, IV, V),   (RELI_A, RELI_B, RELI_C, RELI_D), PULSE_RELIQUARY, 0.12, False, -24.5, False),
     )
-    for cfg in explorations:
-        render_exploration(piano, args.output, *cfg)
+    if not args.layers_only:
+        piano = load_piano(args.cache)
+        render_title(piano, args.output)
+        for cfg in explorations:
+            render_exploration(piano, args.output, *cfg)
+        render_guardian(piano, args.output, "boss",       bpm=146, root=45, crown=False, rms_db=-22.5)
+        render_guardian(piano, args.output, "boss_crown", bpm=154, root=38, crown=True,  rms_db=-22.0)
 
-    render_guardian(piano, args.output, "boss",       bpm=146, root=45, crown=False, rms_db=-22.5)
-    render_guardian(piano, args.output, "boss_crown", bpm=154, root=38, crown=True,  rms_db=-22.0)
+    arrangements = {"music": moss, "cinder": cinder, "hollow": hollow, "glassfen": glassfen, "reliquary": reliquary}
+    for name, bpm, root, _, opening, bridge, *_ in explorations:
+        render_layer(args.output, arrangements[name], bpm, root, opening, bridge)
+    render_catch(args.output)
 
 
 if __name__ == "__main__":

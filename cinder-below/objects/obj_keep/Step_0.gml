@@ -15,8 +15,7 @@ switch (mode) {
         } else if (checkpoint_available && (accept_pressed || keyboard_check_pressed(ord("C"))
             || (pad >= 0 && gamepad_button_check_pressed(pad, gp_face4))
             || (pointer_click && pointer_y >= 181 && pointer_y <= 205 && pointer_x >= 32 && pointer_x <= 177))) {
-            if (lk_load_checkpoint()) use_alt_loadout = false;
-            else lk_sound(snd_click, .64);
+            if (!lk_load_checkpoint()) lk_sound(snd_click, .64);
         } else if (keyboard_check_pressed(ord("J")) || (pointer_click
             && pointer_y >= 209 && pointer_y <= 232 && pointer_x >= 337 && pointer_x <= 449)) {
             mode = LK_MODE.Journal;
@@ -80,11 +79,25 @@ switch (mode) {
             }
             break;
         }
-        if (back_pressed || accept_pressed) mode = LK_MODE.Play;
-        if (keyboard_check_pressed(ord("Q"))) {
+        if (back_pressed || accept_pressed) {
+            mode = LK_MODE.Play;
+        } else if (keyboard_check_pressed(ord("Q"))) {
             if (cell.clear) lk_save_checkpoint();
             mode = LK_MODE.Title;
+        } else {
+            var _music = lk_volume_input(LK_MUSIC_X, music_level, "J", "K", gp_padl, gp_padr);
+            var _sfx = lk_volume_input(LK_SFX_X, sfx_level, "N", "L", gp_padd, gp_padu);
+            var _preview = _sfx != sfx_level;
+            if (_music != music_level || _preview) {
+                music_level = _music;
+                sfx_level = _sfx;
+                lk_save();
+                if (_preview) lk_sound(snd_click);
+            }
         }
+        break;
+    case LK_MODE.Lantern:
+        lk_lantern_choose();
         break;
     case LK_MODE.Boon:
         if ((menu_left || menu_right) && array_length(boon_options) > 1) selected = 1 - selected;
@@ -106,8 +119,7 @@ switch (mode) {
         break;
     case LK_MODE.Dead:
     case LK_MODE.Won:
-        if (accept_pressed) mode = LK_MODE.Select;
-        if (back_pressed) mode = LK_MODE.Title;
+        lk_recap_input();
         break;
     case LK_MODE.Contract:
         lk_contract_step();

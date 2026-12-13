@@ -35,11 +35,11 @@ function lk_fusion_index() {
 function lk_weapon_pickup(_loot) {
     var _choice = variable_struct_exists(_loot, "choice") && _loot.choice;
     var _quality = _loot.temper > 0 ? " +" + string(_loot.temper) : "";
-    var _action = {kind: "weapon", target: _loot, label: (_choice ? "CHOOSE " : "TAKE ") + weapons[_loot.value].name + _quality};
+    var _fit = variable_struct_exists(_loot, "fit") ? _loot.fit : LK_FIT.None;
+    var _action = {kind: "weapon", target: _loot, label: (_choice ? "CHOOSE " : "TAKE ") + weapons[_loot.value].name + _quality,
+        detail: lk_weapon_details(_loot.value, _loot.temper, true, _fit)};
     if (_choice && variable_struct_exists(_loot, "lead_recipe") && !dungeon[2].clear) {
-        _action.detail = "HUNT: " + weapons[fusion_recipes[_loot.lead_recipe][1]].name;
-    } else if (_choice) {
-        _action.detail = lk_weapon_details(_loot.value, _loot.temper, true);
+        _action.detail += "  HUNT: " + weapons[fusion_recipes[_loot.lead_recipe][1]].name;
     }
     return _action;
 }
@@ -111,7 +111,45 @@ function lk_armory_restore() {
     armory_afterstroke = 0;
     armory_keyed_distance = 0;
     armory_guardfall = 0;
+    relay_epoch = 0;
+    relay_ready_at = 0;
+    relay_until = 0;
+    relay_loaded = false;
+    relay_flash_until = 0;
+    armory_secondary = false;
     player.forged_charge = 0;
+}
+
+function lk_relay_combat() {
+    if (cell.clear || wave_wait >= 0) return false;
+    for (var _i = 0; _i < array_length(enemies); _i++) {
+        if (enemies[_i].alive && enemies[_i].emerge <= 9) return true;
+    }
+    return false;
+}
+
+function lk_relay_ready() {
+    return world_tick < relay_until && lk_relay_combat();
+}
+
+function lk_relay_swap() {
+    relay_loaded = lk_relay_ready();
+    relay_until = 0;
+    relay_flash_until = 0;
+    // A projectile can't arm Relay after swapping away and back to its slot.
+    relay_epoch++;
+}
+
+function lk_relay_fire() {
+    relay_loaded = false;
+    relay_ready_at = world_tick + 180;
+    relay_flash_until = world_tick + 30;
+    // Fire outside the weapon's armory context: no fittings or on-hit triggers.
+    for (var _i = -1; _i <= 1; _i++) {
+        lk_shot(true, player.px, player.py, player.aim + _i * 13, 7.8, 3, C_GOLD, LK_SHOT.Relay);
+    }
+    lk_ring(player.px, player.py - 5, C_GOLD, 25, 12, 2, player.aim);
+    lk_sound(snd_wick, 1.35);
 }
 
 function lk_equip_weapon(_slot, _id, _temper, _fit = LK_FIT.None) {
@@ -182,7 +220,7 @@ function lk_armory_begin_attack(_id) {
         armory_guardfall = 0;
         _scale += .28;
     }
-    armory_source = {id: _id, fit: lk_fitted_attachment(_id), slot: _keep ? player.slot : -1,
+    armory_source = {id: _id, fit: lk_fitted_attachment(_id), slot: _keep ? player.slot : -1, relay: relay_epoch,
         generation: armory_generation[player.slot], hit: false, scale: _scale, melee: _blade};
 }
 
@@ -195,12 +233,14 @@ function lk_armory_motion(_distance) {
 function lk_armory_bullet(_shot) {
     if (is_undefined(armory_source) || !_shot.friendly) return;
     _shot.armory = armory_source;
+    if (armory_secondary) _shot.secondary = true;
     if (armory_source.fit == LK_FIT.Rebound) _shot.bounces += 1;
 }
 
 function lk_armory_field(_field) {
     if (is_undefined(armory_source) || _field.hostile) return;
     _field.armory = armory_source;
+    if (armory_secondary) _field.secondary = true;
     if (armory_source.fit == LK_FIT.Fuse && (_field.kind == 0 || _field.kind == 1)) {
         _field.radius *= .75;
         var _reduction = min(_field.windup, 6);
@@ -227,6 +267,13 @@ function lk_armory_same_weapon(_first, _second) {
 function lk_armory_hit(_enemy, _damage, _angle) {
     var _source = armory_source;
     if (is_undefined(_source) || _damage <= 0) return;
+    if (!armory_secondary && _source.relay == relay_epoch && _source.slot == player.slot
+        && _source.generation == armory_generation[player.slot]) {
+        // One opportunity per attack, including multi-hit weapons and lasting fields.
+        _source.relay = -1;
+        if (!cell.clear && !relay_loaded && world_tick >= relay_ready_at) relay_until = world_tick + 120;
+    }
+    if (player.lantern == LK_LANTERN.Moth && !_source.hit) lantern_armed = true;
     if (_source.melee && lk_boon_rank(LK_BOON.Afterstroke)) armory_afterstroke = world_tick + 100;
     if (_source.fit == LK_FIT.Cold) lk_slow_enemy(_enemy, 48);
     if (_source.fit == LK_FIT.Hot && !_source.hit && _source.slot >= 0

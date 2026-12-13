@@ -64,18 +64,27 @@ function lk_tour_clear() {
 
 function lk_tour_prompt() {
     if (!lk_tour_active()) return "";
-    if (cell.kind == LK_ROOM.Landing && depth_no == 0) {
-        if (!lk_tour_seen(LK_TOUR.Move)) return pad >= 0 ? "MOVE WITH THE LEFT STICK." : "MOVE WITH WASD OR THE ARROW KEYS.";
-        if (!lk_tour_seen(LK_TOUR.Fire)) return pad >= 0 ? "AIM WITH THE RIGHT STICK. RT ALSO FIRES." : "HOLD SPACE TO AUTO-AIM, OR CLICK TO AIM AND FIRE.";
-        if (!lk_tour_seen(LK_TOUR.Swap)) return pad >= 0 ? "PRESS X TO SWAP WEAPONS." : "PRESS TAB TO SWAP WEAPONS.";
+    if (cell.kind == LK_ROOM.Landing && depth_no == 0 && !dungeon[1].clear) {
+        var _goal = rooms_cleared == 0 ? "FIRST FIGHT" : "MAIN ROUTE";
+        var _first_door = "";
         for (var _dir = 0; _dir < 4; _dir++) {
             if (cell.exits[_dir] != 1) continue;
-            return "FIRST FIGHT: TAKE THE " + ["EAST", "SOUTH", "WEST", "NORTH"][_dir] + " DOOR.";
+            _first_door = ["EAST", "SOUTH", "WEST", "NORTH"][_dir];
         }
+        if (!lk_tour_seen(LK_TOUR.Move)) return (pad >= 0 ? "MOVE WITH THE LEFT STICK." : "MOVE WITH WASD OR ARROWS.")
+            + " " + _goal + ": " + _first_door + " DOOR.";
+        if (!lk_tour_seen(LK_TOUR.Fire)) return pad >= 0 ? "AIM WITH THE RIGHT STICK. RT ALSO FIRES." : "HOLD SPACE TO AUTO-AIM, OR CLICK TO AIM AND FIRE.";
+        if (!lk_tour_seen(LK_TOUR.Swap)) return pad >= 0 ? "PRESS X TO SWAP WEAPONS." : "PRESS TAB TO SWAP WEAPONS.";
+        if (_first_door != "") return _goal + ": TAKE THE " + _first_door + " DOOR.";
     }
     if (depth_no == 0 && !cell.clear && cell.kind == LK_ROOM.Fight
-        && world_tick - tour_room_started < 510 && !lk_tour_seen(LK_TOUR.Skill)) {
-        return pad >= 0 ? "LB: SKILL" : "Q: SKILL";
+        && world_tick - tour_room_started < 510) {
+        var _fight_time = world_tick - tour_room_started;
+        if (!lk_tour_seen(LK_TOUR.Skill) && _fight_time < 240) return pad >= 0 ? "LB: SKILL" : "Q: SKILL";
+        if (!lk_tour_seen(LK_TOUR.Combat) && (_fight_time >= 240 || lk_tour_seen(LK_TOUR.Skill))) {
+            return pad >= 0 ? "B THROUGH SHOTS TO SEND THEM BACK." : "SHIFT THROUGH SHOTS TO SEND THEM BACK.";
+        }
+        if (lk_relay_ready()) return (pad >= 0 ? "X" : "TAB") + " NOW: SWAP FOR A FREE SHOT AND 3 BOLTS.";
     }
     if (tour_topic < 0 || world_tick - tour_started >= 510) return "";
     var _second = world_tick - tour_started >= 240;
@@ -88,7 +97,7 @@ function lk_tour_prompt() {
         case LK_TOUR.Shop: return "BUY SUPPLIES OR SPEND GOLD ON EXTRA UPGRADES.";
         case LK_TOUR.Stop: return "CHOOSE ONE OFFER BEFORE YOU LEAVE.";
         case LK_TOUR.Guardian:
-            return _second ? "THE JOURNAL RECORDS DISCOVERIES BETWEEN RUNS." : "TAKE THE HEART, THEN USE THE PORTAL TO DESCEND.";
+            return _second ? "THE JOURNAL RECORDS DISCOVERIES BETWEEN RUNS." : "USE THE GLOWING PORTAL TO DESCEND.";
         case LK_TOUR.Secrets: return "THREE INSCRIPTIONS AND 9 GOLD OPEN THE ARCHIVE.";
     }
     return "";
