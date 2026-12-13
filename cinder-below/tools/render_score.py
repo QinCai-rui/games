@@ -90,12 +90,14 @@ def soft_limit(signal: np.ndarray, ceiling: float = 0.66, knee: float = 0.42) ->
 
 
 class Score:
-    def __init__(self, bars: int, bpm: float, piano: dict[int, np.ndarray], beats_per_bar: int = 4):
-        self.bars = bars
+    def __init__(self, bars: int, bpm: float, piano: dict[int, np.ndarray], beats_per_bar: int = 4,
+                 repeats: int = 1):
+        self.bars = bars * repeats
         self.bpm = bpm
         self.beats_per_bar = beats_per_bar
         self.beat = 60.0 / bpm
-        self.length = round(bars * beats_per_bar * self.beat * RATE)
+        # Match each loop of the bed, including its sample rounding.
+        self.length = round(bars * beats_per_bar * self.beat * RATE) * repeats
         self.dry = np.zeros((self.length, 2), dtype="f4")
         self.send = np.zeros_like(self.dry)
         self.piano = piano
@@ -112,6 +114,11 @@ class Score:
             "pluck": 0.36,
             "bass": 0.18,
             "brass": 0.28,
+            "lute": 0.46,
+            "reed": 0.26,
+            "viola": 0.38,
+            "dulcimer": 0.62,
+            "iron": 0.22,
         }
         tail = tails[kind]
         t = np.arange(round((gate + tail) * RATE)) / RATE
@@ -133,6 +140,37 @@ class Score:
         f0 = 440.0 * 2 ** ((note - 69) / 12)
         p = TAU * f0 * t
         off = np.maximum(0, t - gate)
+
+        if kind in ("lute", "dulcimer", "iron"):
+            # Two lightly detuned courses, a fast pick transient and a darker tail.
+            metal = kind == "dulcimer"
+            bend = (0.24 if metal else 0.46) * (1 - np.exp(-t * 46))
+            q = p + bend
+            colour = np.exp(-t * (4 if metal else 13))
+            sig = (
+                0.49 * np.sin(q) + 0.30 * np.sin(q * (1.003 if metal else 0.998))
+                + 0.30 * np.sin(q * 2.001) * np.sqrt(colour)
+                + (0.36 if metal else 0.21) * np.sin(q * 3.006) * colour
+                + 0.14 * np.sin(q * 5.022) * colour ** 2
+                + 0.12 * np.sin(q * 7.067) * np.exp(-t * 49)
+            )
+            if kind == "iron":
+                sig = 0.61 * np.tanh(2.4 * sig + 0.25 * np.sin(1.5 * p))
+            sustain = 1.8 if metal else 3.7
+            return (sig * envelope(t, .003, .14) * np.exp(-t * sustain - off * 7)).astype("f4")
+
+        if kind in ("reed", "viola"):
+            # Ease up to the note and let long notes bloom into vibrato.
+            vib = .34 * np.sin(TAU * 4.8 * t) * np.clip((t - .07) / .36, 0, 1)
+            q = p + vib + .8 * np.exp(-t * 23)
+            if kind == "reed":
+                sig = .66 * np.sin(q) + .19 * np.sin(3 * q) + .058 * np.sin(5 * q)
+                sig += .12 * np.sin(2 * q) * np.exp(-t * 9)
+            else:
+                sig = sum(a * (np.sin(h * q) + .57 * np.sin(h * q * 1.003))
+                          for h, a in enumerate((.39, .23, .14, .08, .06, .03), start=1))
+            swell = .76 + .24 * np.sin(np.pi * np.minimum(t / gate, 1))
+            return (sig * swell * envelope(t, min(.073, gate * .32), tail) * np.exp(-off * 6)).astype("f4")
 
         if kind == "bow":
             vib = 0.10 * np.sin(TAU * 3.6 * t) * np.clip(t / 0.8, 0, 1)
@@ -506,187 +544,197 @@ def render_exploration(
 
 
 # ---------------------------------------------------------------------------
-# 3. COMBAT LAYERS — Same bar clock and changes as exploration. Leave the kick
-#    and the downbeat bass to the base track, even in the return.
+# 3. COMBAT LAYERS — Keep the base track's clock, chord changes and kick.
 # ---------------------------------------------------------------------------
-TITLE_CALL = (0, 7, 5, 7, 10)  # D A G A C, relative to a minor chord
+# Each layer runs through the bed twice. Answer the exploration melody in
+# the gaps on the first pass; bring the counterline forward on the second.
+# Entries are (sixteenth, semitones above tonic, duration in sixteenths).
+CALL = ((0, 12, 4), (6, 7, 2), (9, 5, 2), (12, 7, 2), (14, 10, 4))
+RETURN = ((2, 15, 3), (6, 14, 2), (9, 12, 5))
+RISE = ((1, 0, 3), (4, 3, 2), (7, 7, 3), (11, 10, 2), (14, 12, 4))
 
 
 class PulseBar:
-    """Sixteenth-note positions, with pitches relative to this bar's chord."""
-
     def __init__(self, score, bar, root, chord):
         offset, self.third, self.fifth = chord
+        self.root = root
         self.bass = root + offset
         self.score = score
         self.bar = bar
-        self.level = (0.92, 1.02, 0.78, 1.11)[bar // 4]
+        self.beat = 4 * bar
+        self.level = (.93, 1.02, .78, 1.06, .82, 1.0, .88, 1.09)[bar // 4]
 
-    def line(self, kind, gain, steps, intervals, gate=0.24, octave=12):
-        for i, (step, interval) in enumerate(zip(steps, intervals, strict=True)):
-            accent = 1 if i == 0 else (0.88 if step % 2 == 0 else 0.69)
-            beat = self.bar * 4 + step / 4
-            pitch = self.bass + octave + interval
-            level = self.level * gain * accent
-            if kind == "cello":
-                # Short detached strokes instead of the exploration pad's long release.
-                n = round((gate * self.score.beat + 0.09) * RATE)
-                stroke = self.score.voice(kind, pitch, gate * self.score.beat)[:n]
-                self.score.place(beat, stroke * envelope(np.arange(n) / RATE, 0.002, 0.11), level, send=0.14)
-            else:
-                self.score.note(beat, pitch, gate, level, kind=kind, send=0.12 if kind == "bass" else 0.24)
+    def melody(self, kind, phrase, gain=.115, octave=24):
+        for i, (pos, semi, gate) in enumerate(phrase):
+            pickup = .74 if gate <= 2 else 1
+            # Pull up slightly into the downbeat, relax on the way back.
+            drift = (0, -.009, .015, .006, -.004)[i % 5]
+            self.score.note(self.beat + pos / 4 + drift, self.root + octave + semi,
+                            gate / 4, self.level * gain * pickup, kind=kind, send=.40)
+
+    def arp(self, kind, notes, gain=.12, gate=.28, octave=12):
+        # A negative index below the root is the fifth of the previous octave.
+        chord = (0, self.third, self.fifth, 12, 12 + self.third, self.fifth - 12)
+        for pos, index in notes:
+            accent = 1 if pos % 4 == 0 else (.86 if pos % 2 == 0 else .7)
+            self.score.note(self.beat + pos / 4, self.bass + octave + chord[index],
+                            gate, self.level * gain * accent, kind=kind, send=.17)
 
     def hits(self, kind, gain, *steps):
-        pattern = [(step / 4, kind, 1 if i == 0 else (0.82 if step % 2 == 0 else 0.56))
+        pattern = [(step / 4, kind, 1 if i == 0 else (.79 if step % 2 == 0 else .52))
                    for i, step in enumerate(steps)]
         self.score.drums(self.bar, pattern, self.level * gain)
 
 
 def moss(p):
-    # Soft hand drum rolls under the piano; the higher pluck answers in its gaps.
-    b, t, f = p.bar, p.third, p.fifth
-    if b == 15:
-        p.line("wood", .13, (2, 5, 8), (f, t, 0))
-        p.hits("tom", .15, 10, 13, 14, 15)
-    elif 8 <= b < 12:
-        p.hits("tom", .14, 2, 8, 9)
-        if b == 10:
-            p.line("pluck", .13, (0, 3, 6, 10, 12), TITLE_CALL, gate=.4)
-        elif b == 11:
-            p.hits("rim", .12, 12, 14, 15)
-        else:
-            p.line("wood", .14, (1, 6, 11), (12, f, t), gate=.48)
+    # A skipping lute figure under the piano. The answering reed reaches
+    # the title's high D only once before dropping into a low, quiet duet.
+    b = p.bar
+    if b in (8, 9, 10, 16, 17, 26, 31):
+        p.arp("wood", ((2, 2), (7, 1), (10, 0)), .12, .42)
+        p.hits("tom", .126, 6, 9)
     else:
-        p.hits("tom", .145, 3, 6, 7, 11 if b < 4 else 12)
-        if b in (3, 7):
-            p.line("pluck", .125, (2, 4, 7, 9), (12, f, t, 0))
-            p.hits("tom", .12, 13, 14, 15)
-        elif b in (1, 5, 13):
-            p.line("pluck", .125, (0, 3, 6, 8, 12), (0, f, 5, f, 12), gate=.35)
-            p.line("wood", .094, (10, 14), (t, f))
-        else:
-            p.line("wood", .14, (1, 5, 9, 14), (0, f, t, f) if b < 4 else (f, 12, f, t))
-            if b in (4, 12):
-                p.line("pluck", .091, (3, 6, 8, 11, 13), TITLE_CALL, octave=0)
+        p.hits("tom", .145, 0, 6, 10, 13 if b % 2 else 15)
+        p.hits("rim", .084, 4, 12)
+        phrase = (
+            ((0, 0), (3, 2), (6, 3), (10, 2), (12, 1)),
+            ((0, 0), (2, 1), (5, 2), (8, 3), (11, 2), (14, 1)),
+            ((0, 2), (3, 1), (6, 0), (8, -1), (10, 0), (13, 2)),
+        )[(b // 4 + b % 2) % 3]
+        p.arp("lute", phrase, .134)
+    if b in (3, 7, 15, 23, 30):
+        p.hits("tom", .12, 12, 14, 15)
+    answer = {
+        1: ((1, 7, 3), (5, 5, 2), (8, 2, 4), (13, 5, 2)),
+        3: ((0, 7, 6), (9, 4, 3), (13, 7, 2)),
+        5: ((0, 10, 5), (6, 7, 2), (9, 5, 3), (13, 2, 2)),
+        7: ((2, 4, 3), (6, 7, 6)),
+        8: ((4, 3, 4), (10, 0, 4)), 10: CALL,
+        13: ((0, 14, 3), (4, 10, 3), (8, 7, 5)),
+        16: CALL, 17: ((4, 7, 4), (10, 5, 3), (14, 2, 2)),
+        19: ((0, 7, 4), (6, 4, 4), (11, 7, 2), (14, 10, 2)),
+        21: ((0, 14, 5), (6, 12, 2), (9, 10, 3), (13, 7, 3)),
+        23: ((0, 7, 5), (7, 4, 2), (10, 7, 4)),
+        24: ((0, 8, 6), (8, 7, 3), (12, 3, 4)),
+        26: RISE, 28: CALL, 29: RETURN, 31: ((2, 7, 3), (7, 0, 6)),
+    }
+    if b in answer:
+        p.melody("reed" if b < 16 or b >= 28 else "dulcimer", answer[b], .092, 12 if b in (16, 24, 28) else 24)
 
 
 def cinder(p):
-    # Hammer in the holes around the base's anvil (step 6), with a sprung bass.
-    b, t, f = p.bar, p.third, p.fifth
-    if b in (3, 7, 11, 15):
-        p.line("bass", .11, (2, 5, 7), (12, f, t), gate=.16, octave=0)
-        p.hits("anvil", .135, 4, 9, 12, 13)
-        if b != 15:
-            p.line("pluck", .10, (11, 14, 15), (t, f, 12))
-    elif 8 <= b < 11:
-        p.hits("anvil", .14, 0, 3, 8)
-        p.line("bass", .11, (3, 10), (f, 12), gate=.48, octave=0)
-        if b == 10:
-            p.line("brass", .078, (1, 4, 7, 10, 13), TITLE_CALL)
+    # Broken fifths alternate between a clipped electric bass and a horn.
+    # The bed already has an anvil. Leave space around its strike.
+    b = p.bar
+    if b in (8, 9, 16, 17, 24, 25, 31):
+        p.arp("iron", ((0, 0), (6, 2), (10, 3)), .122, .40, 0)
+        p.hits("tom", .14, 6, 10)
     else:
-        if b in (4, 5, 6):
-            p.line("bass", .105, (1, 6, 9, 14), (f, 12, f, t), gate=.18, octave=0)
-            p.hits("anvil", .14, 3, 8, 11, 13)
-        else:
-            p.line("bass", .11, (2, 5, 8, 11, 14), (12, f, 12, t, 12), gate=.14, octave=0)
-            p.hits("anvil", .15, 3, 7, 12)
-        p.hits("hat", .19, 1, 9, 15)
-        if b in (1, 5, 13):
-            p.line("pluck", .085, (0, 3, 6, 9, 14), TITLE_CALL)
-        elif b >= 12:
-            p.line("brass", .07, (3, 7, 13), (t, f, 12), gate=.14)
+        p.arp("iron", (
+            ((0, 0), (2, 3), (5, 2), (8, 0), (11, 2), (14, 3)),
+            ((0, 0), (3, 2), (6, 3), (9, 2), (12, 0), (14, 1)),
+        )[(b // 4 + b) % 2], .155, .19, 0)
+        p.hits("tom", .165, 0, 3, 8, 10)
+        p.hits("snare", .082, 4, 12)
+        if b in (3, 7, 15, 23, 27):
+            p.hits("rim", .108, 10, 13, 14, 15)
+    if b in (1, 5, 10, 13, 17, 28):
+        p.melody("brass", CALL if b != 5 else RISE, .112, 12)
+    elif b in (3, 9, 15, 19, 25, 29):
+        p.melody("lute", ((0, 10, 2), (3, 7, 2), (6, 5, 3), (10, 2, 3), (14, 5, 2)), .137)
+    elif b in (7, 11, 23, 27):
+        p.melody("brass", ((0, 7, 5), (6, 4, 2), (9, 7, 3), (14, 10, 2)), .108, 12)
+    if 18 <= b <= 22 or b in (26, 30):
+        p.arp("viola", ((0, 3), (3, 2), (6, 0), (10, 1), (12, 2)), .107, .21)
 
 
 def hollow(p):
-    # Alternating low bow strokes at twice the walking pace of the 64 BPM bed.
-    b, t, f = p.bar, p.third, p.fifth
-    if b in (7, 11, 15):
-        p.line("cello", .13, (0, 2, 4, 6), (12, f, t, 0), gate=.29)
-        p.hits("brush", .155, 2, 7, 14)
-        if b != 15:
-            p.line("pluck", .087, (12, 13, 15), (0, t, f))
-    elif 8 <= b < 11:
-        p.line("cello", .13, (0, 6, 10), (f, 12, t), gate=.79, octave=0)
-        p.hits("brush", .18, 3, 4, 11, 12)
+    # Distant low strings in double time. Long woodwind notes hang in the
+    # piano's pauses. One soft rim at the end of a phrase replaces the hiss.
+    b = p.bar
+    if b in (3, 7, 11, 15, 23, 27, 31):
+        p.arp("viola", ((0, 3), (2, 2), (4, 1), (6, 0)), .102, .33)
+        p.hits("rim", .09, 12, 15)
+    elif b in (8, 9, 10, 16, 24, 25, 26):
+        p.arp("cello", ((0, 0), (7, 2), (12, 1)), .108, .71)
     else:
-        p.hits("brush", .165, 1, 4, 7, 9, 12, 15)
-        if b in (0, 4, 12):
-            p.line("cello", .125, (0, 2, 4, 6, 10), TITLE_CALL, gate=.3)
-            p.line("cello", .094, (8, 12, 14), (12, f, t), gate=.19, octave=0)
-        elif b in (3, 5, 6):
-            p.line("cello", .126, (0, 2, 5, 6, 8, 12, 14), (f, 12, t, f, 0, t, f), gate=.21, octave=0)
-        else:
-            p.line("cello", .12, (0, 2, 4, 6, 8, 10, 14), (0, f, t, f, 12, f, t), gate=.29)
-        if b >= 12:
-            p.hits("rim", .10, 3, 11)
-            p.line("pluck", .07, (3, 9, 13), (f, 12, f), gate=.13)
+        p.arp("viola", (
+            ((0, 0), (2, 2), (5, 1), (6, 0), (8, 2), (12, 3), (14, 2)),
+            ((0, 2), (2, 1), (4, 0), (7, -1), (10, 0), (12, 1), (14, 2)),
+        )[b % 2], .115, .29, 12 if b < 16 else 0)
+        p.hits("tom", .125, 0, 6, 9, 14)
+        if b >= 16:
+            p.arp("lute", ((3, 1), (8, 2), (11, 3)), .110)
+    melody = {
+        1: ((1, 3, 4), (6, 7, 2), (9, 8, 6)),
+        2: ((2, 5, 6), (11, 3, 4)), 4: CALL,
+        6: ((0, 8, 4), (6, 5, 4), (12, 0, 3)),
+        9: ((2, 10, 5), (8, 7, 3), (12, 3, 4)),
+        11: ((8, 4, 3), (12, 7, 3)), 13: ((0, 8, 4), (6, 7, 3), (10, 3, 5)),
+        15: ((8, 3, 2), (11, 2, 2), (14, 0, 6)),
+        17: ((1, 3, 6), (8, 0, 5)), 18: ((2, 5, 3), (6, 8, 3), (11, 12, 5)),
+        20: RISE, 22: ((1, 15, 5), (7, 12, 4), (13, 8, 3)),
+        23: ((8, 7, 5),), 25: ((1, 10, 5), (7, 7, 6)), 27: ((7, 4, 4), (12, 7, 4)),
+        29: ((0, 12, 4), (6, 8, 3), (10, 7, 3), (14, 3, 3)),
+        31: ((8, 7, 3), (12, 0, 6)),
+    }
+    if b in melody:
+        p.melody("reed" if b < 16 else "dulcimer", melody[b], .083 if b < 16 else .126)
 
 
 def glassfen(p):
-    # Pairs of skipping rim taps; keep chimes below the glass lead or wait for
-    # a rest in the sparse melody before letting them ring in the upper octave.
-    b, t, f = p.bar, p.third, p.fifth
-    if b in (3, 7, 11, 15):
-        p.hits("rim", .16, 2, 3, 9, 11, 12)
-        p.line("wood", .12, (1, 6, 10), (f, t, 0))
-        if b != 3:
-            p.line("glass", .064, (6, 13), (12, f), gate=.35)
-    elif 8 <= b < 11:
-        p.hits("rim", .14, 5, 6, 13, 14)
-        if b == 9:
-            p.line("glass", .084, (0, 7, 12), (0, t, f), gate=.46, octave=24)
-        else:
-            p.line("pluck", .12, (2, 5, 10, 13), (0, f, t, 12))
+    # Ripple out from the tonic in groups of three. The reflected phrase
+    # runs backwards on the next pass and drops down a register.
+    b = p.bar
+    if b in (8, 9, 10, 15, 17, 24, 25, 31):
+        p.arp("wood", ((2, 0), (8, 2), (13, 3)), .155, .45)
     else:
-        if b in (4, 5, 6):
-            p.hits("rim", .16, 0, 3, 4, 10, 13)
-            p.line("wood", .116, (2, 7, 9, 14), (12, t, f, 0))
-        else:
-            p.hits("rim", .16, 2, 5, 6, 11, 12, 15)
-            p.line("wood", .12, (0, 3, 7, 10, 13), (0, f, t, f, 12))
-        if b in (4, 13):
-            p.line("glass", .072, (1, 4, 6, 9, 12), TITLE_CALL if b == 4 else (0, f, t, f, 12), octave=24)
-        elif b in (1, 2, 6):
-            p.line("glass", .078, (2, 8, 11), (12, f, t), gate=.38)
-        else:
-            p.line("glass", .056, (5, 12), (t, f), gate=.16)
+        shape = ((0, 0), (3, 2), (6, 3), (9, 4), (12, 3), (14, 2))
+        if b >= 16:
+            shape = tuple((14 - step, idx) for step, idx in reversed(shape))
+        p.arp("dulcimer" if b < 16 else "lute", shape, .108, .32)
+        p.hits("rim", .091, 3, 6, 12)
+        p.hits("tom", .123, 0, 8, 11)
+    if b in (1, 6, 11, 15, 19, 22, 27, 31):
+        p.melody("viola", ((1, 12, 4), (6, 7, 2), (9, 5, 3), (13, 7, 3)), .084, 12)
+    elif b in (2, 7, 13, 18, 23, 29):
+        p.melody("lute", ((0, 10, 5), (6, 7, 3), (10, 5, 3), (14, 2, 3)), .133)
+    elif b in (4, 9, 17, 20, 25, 28):
+        p.melody("glass" if b < 16 else "reed", CALL if b in (4, 20, 28) else RISE, .074, 12)
 
 
 def reliquary(p):
-    # The Crown's dotted fanfare emerges from a march in broken triads.
-    b, t, f = p.bar, p.third, p.fifth
-    if b in (7, 11, 15):
-        p.hits("tom", .16, 1, 4, 8, 10, 11)
-        p.line("brass", .098, (0, 4, 8), (12, t, f), gate=.42)
-        if b != 15:
-            p.hits("snare", .105, 13, 14, 15)
-    elif 8 <= b < 11:
-        p.line("cello", .11, (0, 6, 12), (0, f, t), gate=.72)
-        p.hits("tom", .16, 3, 9, 10)
-        if b == 9:
-            p.line("brass", .09, (2, 7, 10), (12, f, 0), gate=.34)
+    # A processional in 3+3+2 fragments answers the Phrygian bells.
+    b = p.bar
+    if b in (8, 9, 16, 17, 24, 25, 31):
+        p.arp("viola", ((0, 0), (6, 2), (12, 3)), .12, .78)
+        p.hits("tom", .14, 3, 11)
     else:
-        p.hits("tom", .14, 2, 7, 9, 13)
-        if 4 <= b < 7:
-            p.line("pluck", .116, (0, 2, 3, 6, 8, 11, 14), (12, f, t, 0, t, f, 12))
-            p.hits("snare", .10, 4, 12)
-        else:
-            p.line("pluck", .12, (0, 3, 6, 8, 11, 14), (0, t, f, 12, f, t))
-        if b in (0, 4, 12):
-            p.line("brass", .082, (0, 3, 6, 9, 12), TITLE_CALL, gate=.31, octave=12 if b == 12 else 0)
-        elif b in (1, 5, 13):
-            p.line("brass", .08, (2, 5, 12), (f, t, 0), gate=.39)
-        if b >= 12:
-            p.hits("snare", .12, 4, 11, 12)
+        p.arp("lute" if b < 16 else "iron",
+              ((0, 0), (3, 2), (6, 3), (8, 2), (11, 1), (14, 0)), .126, .26)
+        p.hits("tom", .153, 0, 6, 8, 14)
+        if 4 <= b % 16 < 8 or b % 16 >= 12:
+            p.hits("snare", .078, 4, 11, 12)
+    if b in (0, 4, 12, 20, 28):
+        p.melody("brass", CALL, .103, 12)
+    elif b in (1, 5, 13, 17, 21, 29):
+        p.melody("viola", ((0, 12, 4), (6, 6, 3), (10, 3, 5)), .101)
+    elif b in (3, 7, 11, 19, 23, 27):
+        p.melody("brass", ((2, 7, 2), (5, 4, 2), (8, 7, 5)), .118, 12)
+        p.hits("tom", .13, 12, 14, 15)
+    elif b in (9, 18, 25):
+        p.melody("dulcimer", ((0, 13, 3), (4, 12, 2), (7, 8, 4), (12, 5, 3)), .121)
+    if b in (15, 31):
+        p.melody("brass", ((0, 13, 3), (4, 12, 3), (8, 7, 6)), .117, 12)
 
 
 def render_layer(output, arrange, bpm, root, opening, bridge):
     chords = exploration_chords(opening, bridge)
-    score = Score(bars=len(chords), bpm=bpm, piano={})
-    for bar, chord in enumerate(chords):
+    score = Score(bars=len(chords), bpm=bpm, piano={}, repeats=2)
+    for bar, chord in enumerate(chords * 2):
         arrange(PulseBar(score, bar, root, chord))
-    score.write(output, f"pulse_{arrange.__name__}", stereo=False, rms_db=-27,
-                reverb_scale=.68, warmth_hz=5800)
+    score.write(output, f"pulse_{arrange.__name__}", stereo=False, rms_db=-26,
+                reverb_scale=.94, reverb_damp_hz=2800, warmth_hz=4200)
 
 
 def render_catch(output):

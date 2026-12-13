@@ -32,7 +32,7 @@ Drag a window edge or use the desktop maximize button to change the window size.
 
 Pause to set music and effects independently. Tap **0** to silence one channel or select one of the four segments to set its level. The game saves both levels, and **M** toggles all sound without changing them. In a browser, click the game to enable audio.
 
-Each biome has a looping score and a synchronized percussion layer that fades in during combat and out when the room clears. Guardians have their own music. Pausing or choosing a reward lowers the music until play resumes.
+Each biome has a looping score and a synchronized 32-bar arrangement with changing melodies and percussion that fades in during combat and out when the room clears. Guardians have their own music. Pausing or choosing a reward lowers the music until play resumes.
 
 In Main Delve, Arsenal, and Daily, even one point of armor can absorb a whole hit. With combat repair enabled, the first point repairs after five seconds without taking damage. Each additional point takes three seconds. The line in the armor bar shows progress. Armor recovers faster after you clear a room.
 
@@ -51,6 +51,8 @@ Open a supply cache and choose one of two weapons. At a forge, spend gold to tem
 Shrines and reliquaries offer new rewards and upgrades. Look for a second shrine or reliquary through a side door in the first. Some boons reward switching between melee and ranged attacks, moving during fights, or cutting shots with a blade. Pause and hover over gear, relics, and boons for their effects.
 
 If you have gold to spare, the Tinker sells boons for 45 gold and, from stage 2, relics for 70. Each of these purchases adds 20 gold to both prices at that shop. You can also commission several jobs at one forge. Each previous job there adds 15 gold to the next price.
+
+Gold brackets mean the guardian is bracing against sustained fire. Catch a shot with Cinderstep or fire a Relay attack to break the guard. Mint brackets mark 1.1 seconds of full damage. The break recharges in three seconds.
 
 Guardian intros end on their own. Press E or A to skip once the guardian appears. During the fight, the name of an incoming ability appears beneath the guardian's health bar.
 

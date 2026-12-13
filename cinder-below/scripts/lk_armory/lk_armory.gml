@@ -147,6 +147,7 @@ function lk_relay_name(_id) {
 function lk_relay_fire() {
     relay_loaded = false;
     relay_ready_at = world_tick + 180;
+    lk_breach_guard();
     relay_flash_until = world_tick + 30;
     // The incoming weapon determines the move. No fittings or on-hit triggers.
     var _group = lk_armory_group(player.arms[player.slot]);

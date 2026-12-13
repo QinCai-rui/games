@@ -649,7 +649,13 @@ function lk_draw_enemy(_e, _x, _y) {
             lk_draw_alt_guardian(_e, _x, _y, _pose, _tint, _alpha, _flinch);
         }
         var _braced = 1 - lk_guardian_open_health(_e) / (_e.max_hp * LK_GUARDIAN_OPENING);
-        if (_braced > .25) {
+        if (_e.breach_until > world_tick) {
+            var _reach = 16 + round(2 * dsin(world_tick * 13));
+            for (var _side = -1; _side <= 1; _side += 2) {
+                lk_line(_x + _reach * _side, _y - 18, _x + (_reach - 5) * _side, _y - 13, C_MINT);
+                lk_line(_x + _reach * _side, _y - 8, _x + (_reach - 5) * _side, _y - 13, C_MINT);
+            }
+        } else if (_braced > .25) {
             draw_set_alpha(_braced * .85);
             for (var _side = -1; _side <= 1; _side += 2) {
                 lk_line(_x + 14 * _side, _y - 23, _x + 19 * _side, _y - 16, C_GOLD);

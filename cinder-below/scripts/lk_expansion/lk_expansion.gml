@@ -284,7 +284,8 @@ function lk_charge_step(_e) {
 }
 
 function lk_ram_shell(_e) {
-    return depth_no == 2 && _e.guardian == LK_GUARDIAN.Original && _e.tell > 0 && _e.attack mod 3 == 1;
+    return depth_no == 2 && _e.guardian == LK_GUARDIAN.Original && _e.tell > 0 && _e.attack mod 3 == 1
+        && world_tick >= _e.breach_until;
 }
 
 function lk_champion_step(_e, _toward, _range) {

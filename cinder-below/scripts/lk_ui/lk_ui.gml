@@ -359,6 +359,13 @@ function lk_draw_hud() {
             lk_rect(60, 48, 204, 51, C_PANEL);
             lk_rect(60, 48, 60 + floor(144 * max(0, _boss.hp / _boss.max_hp)), 50, _boss.color);
             var _ability = lk_boss_ability(_boss);
+            var _open = _boss.breach_until - world_tick;
+            if (_open > 0) {
+                lk_rect(60, 52, 60 + floor(144 * _open / 66), 52, C_MINT);
+                if (_ability == "") _ability = "GUARD BROKEN";
+            } else if (_ability == "" && world_tick >= _boss.counter_ready && lk_relay_ready()) {
+                _ability = pad >= 0 ? "X + FIRE TO BREAK" : "TAB + FIRE TO BREAK";
+            }
             var _anchors = floor_no == 4 && _boss.final_phase == 1 ? lk_crown_anchors() : 0;
             if (_ability != "") {
                 lk_rect(55, 54, 210, 66, C_INK);

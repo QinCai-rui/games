@@ -164,6 +164,8 @@ function lk_spawn(_kind, _x = -1, _y = -1, _elite = false, _summoned = false, _h
         _e.open_health = _health * LK_GUARDIAN_OPENING;
         _e.last_impact = world_tick;
         _e.chip_damage = 0;
+        _e.breach_until = 0;
+        _e.counter_ready = 0;
         if (_e.guardian != LK_GUARDIAN.Original) lk_guardian_start(_e);
     }
     return _e;
@@ -399,13 +401,32 @@ function lk_guardian_open_health(_e) {
     return _capacity - (_capacity - _e.open_health) * exp(-(world_tick - _e.last_impact) / _recovery_steps);
 }
 
+// A catch or a committed swap creates a short opening. One volley cannot
+// refresh its own reward, and the guardian keeps its attack telegraph.
+function lk_breach_guard() {
+    if (cell.kind != LK_ROOM.Boss || cell.clear) return;
+    for (var _i = 0; _i < array_length(enemies); _i++) {
+        var _boss = enemies[_i];
+        if (!_boss.alive || _boss.kind != LK_ENEMY.Boss || _boss.counter_ready > world_tick) continue;
+        if (lk_ram_shell(_boss)) {
+            _boss.shell_hits = 0;
+        }
+        _boss.breach_until = world_tick + 66;
+        _boss.counter_ready = world_tick + 180;
+        lk_ring(_boss.px, _boss.py - 9, C_MINT, 38, 18);
+        lk_sound(snd_shield, 1.29);
+        lk_sparks(_boss.px, _boss.py - 9, C_MINT, 12, 2);
+    }
+}
+
 function lk_guardian_impact(_e, _power) {
+    if (world_tick < _e.breach_until) return _power;
     var _open = lk_guardian_open_health(_e);
     var _capacity = _e.max_hp * LK_GUARDIAN_OPENING;
     var _spent = _open * (1 - exp(-_power / _capacity));
     _e.open_health = _open - _spent;
     _e.last_impact = world_tick;
-    _e.chip_damage += _power * .25 + _spent * .75;
+    _e.chip_damage += _power * .18 + _spent * .82;
     var _whole = floor(_e.chip_damage);
     _e.chip_damage -= _whole;
     return _whole;
@@ -759,7 +780,8 @@ function lk_combat_armor_enabled() {
 }
 
 function lk_moss_reinforcements() {
-    return depth_no < 2 && cell.kind == LK_ROOM.Fight && lk_route_role(cell) != LK_ROUTE_ROOM.Low;
+    return depth_no < 2 && cell.kind == LK_ROOM.Fight && lk_route_role(cell) == LK_ROUTE_ROOM.None
+        && cell.encounter != LK_FIGHT.ShieldLine && cell.encounter != LK_FIGHT.TwinSeals;
 }
 
 function lk_armor_timer(_frames) {
@@ -995,7 +1017,7 @@ function lk_enemy_step(_e) {
     var _cool_rate = 1;
     if (_e.kind == LK_ENEMY.Boss) {
         var _mossjaw = depth_no == 0 && _e.guardian == LK_GUARDIAN.Original;
-        _cool_rate = lk_standard_contract() ? (_mossjaw ? .63 : .35) : .9;
+        _cool_rate = lk_standard_contract() ? (_mossjaw ? .76 : min(.88, .56 + depth_no * .05)) : .94;
     }
     // A solo rival takes less downtime without shortening the tell or dash.
     if (cell.kind == LK_ROOM.Duel) _cool_rate = 1.55;
@@ -1428,6 +1450,7 @@ function lk_cinderstep() {
             player.energy = min(player.max_energy, player.energy + 2);
         }
         if (step_caught == 0) {
+            lk_breach_guard();
             lk_lantern_catch();
             lk_ring(player.px, player.py - 4, C_GOLD, 32, 16);
             lk_sound(snd_catch);

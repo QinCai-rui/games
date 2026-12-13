@@ -9,7 +9,7 @@
   "compression": 1,
   "compressionQuality": 5,
   "conversionMode": 0,
-  "duration": 40.85106575963719,
+  "duration": 81.70213151927437,
   "exportDir": "",
   "preload": false,
   "resourceType": "GMSound",
