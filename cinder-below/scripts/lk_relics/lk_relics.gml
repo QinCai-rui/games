@@ -231,7 +231,8 @@ function lk_weapon_details(_id, _temper = 0, _in_run = false, _fit = LK_FIT.None
     var _damage = ceil(_weapon.damage * (1 + _temper * .2));
     var _multiple = _weapon.count > 1 ? "X" + string(_weapon.count) : "";
     var _cost = _in_run && _weapon.cost > 0 ? max(1, _weapon.cost - lk_boon_rank(LK_BOON.Focus)) : _weapon.cost;
-    return string(_damage) + _multiple + " DMG  " + string(_cost) + " EN  " + _types[_weapon.kind]
+    var _type = lk_forged_charge_limit(_id) > 0 ? "HOLD THEN RELEASE" : _types[_weapon.kind];
+    return string(_damage) + _multiple + " DMG  " + string(_cost) + " EN  " + _type
         + (_fit == LK_FIT.None ? "" : " / " + fittings[_fit].name);
 }
 

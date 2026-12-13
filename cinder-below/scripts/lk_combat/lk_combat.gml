@@ -448,7 +448,7 @@ function lk_enemy_damage(_enemy, _power, _angle, _quiet = false) {
         if (_enemy.guardian == LK_GUARDIAN.Indexer) {
             _power = max(1, ceil(_power * (1 - lk_guardian_ward(_enemy) * .32)));
         }
-        if (floor_no == 4 && _enemy.final_phase == 1 && lk_crown_anchors() > 0) _power = ceil(_power * .55);
+        if (floor_no == 4 && _enemy.final_phase == 1) _power = ceil(_power * (1 - .36 * lk_crown_anchors()));
         var _previous_chip = _enemy.chip_damage;
         _power = lk_guardian_impact(_enemy, _power);
         // On-hit fittings count this impact, including damage carried over toward the next HP.
@@ -927,6 +927,23 @@ function lk_charge_sound(_enemy) {
 }
 
 function lk_boss_step(_e, _toward, _range) {
+    if (depth_no >= 5 && _e.transition <= 0) {
+        // Staying on the perimeter heats the nearest wall. Cutting inside cools it.
+        var _dx = min(player.px - KEEP_LEFT, KEEP_RIGHT - player.px);
+        var _dy = min(player.py - KEEP_TOP, KEEP_BOTTOM - player.py);
+        rim_pressure = max(0, rim_pressure + (min(_dx, _dy) < 38 ? 1 : -3));
+        if (rim_pressure >= 105) {
+            rim_pressure = 0;
+            if (_dx < _dy) {
+                var _x = player.px < 240 ? KEEP_LEFT + 19 : KEEP_RIGHT - 19;
+                lk_lane(_x, KEEP_TOP, _x, KEEP_BOTTOM, 21, 54, 46, 2, C_PINK, _e);
+            } else {
+                var _y = player.py < KEEP_MID_Y ? KEEP_TOP + 19 : KEEP_BOTTOM - 19;
+                lk_lane(KEEP_LEFT, _y, KEEP_RIGHT, _y, 21, 54, 46, 2, C_PINK, _e);
+            }
+            lk_sound(snd_gate, 1.3);
+        }
+    }
     if (_e.needs_escort && _e.hp <= _e.max_hp * .5) {
         if (depth_no == 0 && _e.guardian == LK_GUARDIAN.Original) {
             // Resolve the committed move (including a pillar stagger) before waking the roots.
@@ -1540,7 +1557,14 @@ function lk_play_step() {
         lk_lantern_step_origin();
         lk_sound(snd_dash, 1.22);
     }
-    if (skill_pressed && step_left == 0) lk_use_skill();
+    if (skill_pressed && step_left == 0) {
+        var _offer = cell.clear ? lk_interaction() : undefined;
+        if (!is_undefined(_offer) && variable_struct_exists(_offer, "recipe")) {
+            lk_field_fuse(_offer);
+            return;
+        }
+        lk_use_skill();
+    }
     var _move_start_x = player.px;
     var _move_start_y = player.py;
     player.moving = move_x != 0 || move_y != 0 || player.dash_time > 0;

@@ -24,12 +24,69 @@ function lk_fusion_recipes() {
     return [[3, 9], [7, 14], [12, 5], [22, 11], [4, 18], [20, 21]];
 }
 
-function lk_fusion_index() {
+function lk_fusion_pair(_a, _b) {
     for (var _i = 0; _i < array_length(fusion_recipes); _i++) {
         var _pair = fusion_recipes[_i];
-        if (array_contains(player.arms, _pair[0]) && array_contains(player.arms, _pair[1])) return _i;
+        if ((_a == _pair[0] && _b == _pair[1]) || (_a == _pair[1] && _b == _pair[0])) return _i;
     }
     return -1;
+}
+
+function lk_fusion_index() {
+    return lk_fusion_pair(player.arms[0], player.arms[1]);
+}
+
+function lk_cache_partner() {
+    // Following a recipe should be possible without carrying both halves for a whole floor.
+    for (var _slot = 0; _slot < 2; _slot++) {
+        var _id = player.arms[(player.slot + _slot) mod 2];
+        for (var _i = 0; _i < array_length(fusion_recipes); _i++) {
+            var _pair = fusion_recipes[_i];
+            if (_pair[0] == _id && !array_contains(player.arms, _pair[1])) return _pair[1];
+            if (_pair[1] == _id && !array_contains(player.arms, _pair[0])) return _pair[0];
+        }
+    }
+    return -1;
+}
+
+#macro LK_FIELD_FUSE_COST 9
+
+function lk_finish_choice(_loot) {
+    if (!variable_struct_exists(_loot, "choice") || !_loot.choice) return;
+    for (var _i = array_length(cell.loot) - 1; _i >= 0; _i--) {
+        var _other = cell.loot[_i];
+        if (_other != _loot && variable_struct_exists(_other, "choice") && _other.choice) array_delete(cell.loot, _i, 1);
+    }
+    _loot.choice = false;
+}
+
+function lk_field_fuse(_action) {
+    var _loot = _action.target;
+    var _recipe = _action.recipe;
+    if (player.coins < LK_FIELD_FUSE_COST) {
+        lk_floater(player.px, player.py - 16, "NEED 9G", C_PINK);
+        return;
+    }
+    var _slot = _action.fuse_slot;
+    var _rank = floor((_loot.temper + player.temper[_slot]) / 2);
+    lk_finish_choice(_loot);
+    // Removing the other cache choice may have shifted the selected drop.
+    for (var _i = 0; _i < array_length(cell.loot); _i++) {
+        if (cell.loot[_i] == _loot) {
+            array_delete(cell.loot, _i, 1);
+            break;
+        }
+    }
+    player.coins -= LK_FIELD_FUSE_COST;
+    lk_equip_weapon(_slot, LK_FUSION_FIRST + _recipe, _rank);
+    player.slot = _slot;
+    lk_discover(6 + _recipe);
+    lk_ring(player.px, player.py, C_LILAC, 48, 30);
+    lk_sparks(player.px, player.py, C_GOLD, 24, 2);
+    lk_sound(snd_relic);
+    banner = weapons[player.arms[_slot]].name;
+    banner_time = 90;
+    lk_save_checkpoint();
 }
 
 function lk_weapon_pickup(_loot) {
@@ -40,6 +97,16 @@ function lk_weapon_pickup(_loot) {
         detail: lk_weapon_details(_loot.value, _loot.temper, true, _fit)};
     if (_choice && variable_struct_exists(_loot, "lead_recipe") && !dungeon[2].clear) {
         _action.detail += "  HUNT: " + weapons[fusion_recipes[_loot.lead_recipe][1]].name;
+    }
+    if (cell.clear) {
+        for (var _i = 0; _i < 2; _i++) {
+            var _slot = (player.slot + _i) mod 2;
+            var _recipe = lk_fusion_pair(player.arms[_slot], _loot.value);
+            if (_recipe < 0) continue;
+            _action.recipe = _recipe;
+            _action.fuse_slot = _slot;
+            break;
+        }
     }
     return _action;
 }

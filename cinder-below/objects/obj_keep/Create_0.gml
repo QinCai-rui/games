@@ -49,7 +49,7 @@ boss_titles = ["WARDEN OF THE ROOT GATES", "HEART OF THE MOSSVAULT", "SIEGE ENGI
     "THE FURNACE THAT WALKS", "HUNTER BETWEEN VEILS", "REGENT OF THE HOLLOW",
     "TERROR OF THE GLASSFEN", "LAST KEEPER OF THE FLAME"];
 boons = [
-    {name: "IRON BARK", short: "BARK", note: "+2 MAX ARMOR. REFILL ARMOR.", max_rank: 3, tint: C_TEAL},
+    {name: "IRON BARK", short: "BARK", note: "+1 MAX ARMOR. REFILL ARMOR.", max_rank: 3, tint: C_TEAL},
     {name: "BLOODROOT", short: "BLOOD", note: "+2 MAX HEALTH. HEAL 3.", max_rank: 3, tint: C_PINK},
     {name: "COAL HEART", short: "COAL", note: "+20% WEAPON DAMAGE.", max_rank: 3, tint: C_GOLD},
     {name: "QUICKEN", short: "QUICK", note: "+20% ATTACK SPEED.", max_rank: 3, tint: C_LILAC},

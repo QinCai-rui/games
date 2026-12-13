@@ -6,6 +6,10 @@ Times assume 60 game steps per second. Combat pauses and hit stop can make elaps
 
 ## Weapons
 
+In a cleared room, press Q or LB beside a compatible weapon to spend 9 gold and fuse it with the indicated slot. The result takes the average temper rounded down, loses fittings and becomes active. The other slot stays intact. Interact takes the weapon instead. For Nail Driver and White Ember, hold fire to fill the meter and release to shoot.
+
+After the first guardian, choose a lantern bond for the run. Cinderstep plants the lantern for 120 steps. Sun Thread cuts each enemy once per placement and flashes on contact. Echo Post fires from the planted lantern when you attack.
+
 Damage is the base amount per projectile, swing, or first hit. The weapon's effect can add hits or change damage. Energy is per trigger pull. Delay is in game steps before bonuses.
 
 | Art | Weapon | Damage | Energy | Delay | Effect |
@@ -74,7 +78,7 @@ Shrines offer up to two choices. Picking a boon you own adds one rank, up to its
 
 | Art | Boon | Max rank | Shrine | Effect |
 | --- | --- | --- | --- | --- |
-| ![iron bark](reference-art/iron-bark.png) | Iron Bark | 3 | Ash | +2 maximum armor and refill it, each rank. |
+| ![iron bark](reference-art/iron-bark.png) | Iron Bark | 3 | Ash | +1 maximum armor and refill it, each rank. |
 | ![bloodroot](reference-art/bloodroot.png) | Bloodroot | 3 | Ash | +2 maximum HP and heal 3 HP, each rank. |
 | ![coal heart](reference-art/coal-heart.png) | Coal Heart | 3 | Ash | Multiply damage scaling by 1.20 per rank. This affects weapons and skills that use the damage stat. |
 | ![quicken](reference-art/quicken.png) | Quicken | 3 | Ash and Sparks | Multiply attack rate by 1.20 per rank. Skill recharge is independent. |
@@ -156,13 +160,13 @@ Supply caches offer two weapons with different roles. Picking one removes the ot
 | Swarm | Opens with the biome's designated rusher type, with two extra enemies. |
 | Shield Line | A Bulwark screens two ranged enemies while two pursuers circle. Flank its shield, attack during its recovery, or use piercing shots, blasts, or melee. |
 | Brood Nest | A stationary Brood Husk can summon up to three reinforcements while its defenders keep you occupied. Destroy it to stop the next spawn. |
-| Twin Seals | Close both seals with Interact and defeat all enemies to open the doors. Open seals can summon up to four reinforcements total. |
+| Twin Seals | Three layouts rotate by stage. Close both seals with Interact or Cinderstep through them for a friendly blast. Defeat all enemies to open the doors. Open seals can summon up to four reinforcements total. |
 | Relay Guard | A Bellkeeper rallies two Sentries and nearby pursuers. Central pillars break sightlines as the guards prepare their next attacks. |
 | Heat Works | A Cauteriser predicts your movement and leaves a patch of fire. A Bulwark screens the Cauteriser while two other enemies cover the flanks. |
 | Threaded Crossing | A Threadbinder links two enemies. The beam follows them and starts dealing damage after a warning. Killing either linked enemy or the Threadbinder breaks it. |
 | Shattered Colonnade | Two rows of pillars frame a central firing lane. Harpoons control the flanks, a Prism fires bouncing shots, and two Fracturelings split if killed. |
 | Flood Pulse | The inner lane and the two outer lanes flood in turn. Move out of the marked lanes as you fight the defenders. |
-| Supply Cache | The chest offers a weapon you are not carrying, 20 energy, and 3 gold. Its weapon pool excludes the Ember Pistol and Keeper Blade. |
+| Supply Cache | Choose one of two weapons. The left offer completes a recipe if possible, checking the active slot first. Also drops 20 energy and 3 gold. |
 | Tinker's Shop | Sells one Tonic, one Energy Cell, and one weapon. Separate counters sell boons and, from stage 2, relics. These counters restock after each purchase. |
 | Shrine of Ash | Choose one boon or rank upgrade. On stages 1 and 2 with combat armor repair enabled, offers favor your weapons. At full HP, there is a 1-in-4 roll to offer Bloodroot or Iron Bark alongside a combat boon. Both are equally likely when eligible. When wounded, the shrine prioritizes Bloodroot, then Iron Bark or Medic's Vow if earlier options are capped. Later Ash shrines can offer either defensive boon at any HP. |
 | Shrine of Sparks | Available from stage 2. Offers one spark boon or a rank upgrade. It prioritizes Still Wick or Quicken. |
@@ -249,7 +253,9 @@ The King's Ring increases damage before bracing. Mossjaw, the Tin Ram, Veil Harr
 | ![Veil Harrow](reference-art/veil-harrow.png) | Veil Harrow | 5 | 690 | **Veil Step** tries to teleport past you and fires. **Prism Bounce** fires nine bouncing shots. **Veil Sigils** marks four blasts around you. At 51% HP, the blasts grow and attacks come faster. |
 | ![The Pale Regent](reference-art/the-pale-regent.png) | The Pale Regent | 6 | 810 | **Pale Halo** fires a ring with a gap. **Regent's Step** tries to teleport to your flank and fires. **Hollow Sigil** combines bouncing shots with a targeted blast. Below 53% HP it summons two Leeches and adds aimed shots and delayed rings. |
 | ![The Gilded Eel](reference-art/the-gilded-eel.png) | The Gilded Eel | 7 | 840 | **Glass Surge** dashes, leaves shots behind, and ends in a delayed blast. **Fen Quakes** marks four blasts. **Gilded Crossfire** fires opposing spreads. **Shatter Ring** fires a ring and a delayed second ring. At 48% HP it summons two Prisms. |
-| ![Crown of Cinders](reference-art/crown-of-cinders.png) | Crown of Cinders | 8 | 960 | **Golden Rupture** marks three blasts initially and four in later phases. **Cinder Halo** fires two rings with gaps in sequence. **Royal Volley** fires opposing spreads. At 69% HP, two Furnace Anchors activate, cut damage to the Crown by 45% before rounding, and fire warning beams. The Crown adds **Crown Prism**, a sweep of bouncing shots. At 34%, surviving anchors overload, a Prism joins the fight, and the Crown adds **Sovereign Charge**, a dash that fires sideways and ends in a ring. |
+| ![Crown of Cinders](reference-art/crown-of-cinders.png) | Crown of Cinders | 8 | 960 | **Golden Rupture** marks three blasts initially and four in later phases. **Cinder Halo** fires two rings with gaps in sequence. **Royal Volley** fires opposing spreads. At 69% HP, two Furnace Anchors activate, cut damage to the Crown by 36% each before rounding, and fire warning beams. The Crown adds **Crown Prism**, a sweep of bouncing shots. At 34%, surviving anchors overload, a Prism joins the fight, and the Crown adds **Sovereign Charge**, a dash that fires sideways and ends in a ring. |
+
+From stage 6, spending 105 guardian steps near the walls triggers a 54-step warning before the nearest edge burns. Each step in the interior cancels three steps of buildup.
 | | Briar Matron | 2 alternative | 510 | The left pod hatches a Sentry and the right hatches a Charger. Cutting a pod also kills its sprout. The Matron regrows one missing pod every four seconds. Its roots mark your path. Below 53% HP, a ring follows the eruptions. |
 | | The Indexer | Buried Archive | Scales with contract | Breakable panels each reduce damage dealt to the guardian by 32%. |
 | | The Split Regent | 6 alternative | Scales with contract | A reflected double telegraphs attacks. The Regent then shows the real attack direction. |

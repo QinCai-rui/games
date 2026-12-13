@@ -48,7 +48,9 @@ Cinderstep is a short directional dodge, separate from each keeper's skill. Step
 
 Sword doors offer a fast way through an elite fight. Touch three flames, defeat the crowned enemy, or return three shots, as shown in the top bar. Touching a flame refreshes Cinderstep. Complete the objective to scatter survivors and recover 20 energy, or wipe out the pack for its drops.
 
-Open a supply cache and choose one of two weapons. At a forge, spend gold to temper your active weapon, fit an attachment, or combine a compatible pair into one weapon. Attachments and temper stay with a weapon when you drop it. Open the Journal from the title screen to see the six fusion recipes. Hold fire to charge Nail Driver or White Ember, then release to fire.
+Open a supply cache and choose one of two weapons. If either slot has half a recipe, look for its partner on the left. In a cleared room, stand by a matching drop and press **Q / LB** to fuse it for 9 gold. The prompt names the weapon you'll spend and what you'll get. Interact still takes the drop normally. The Journal lists all six recipes.
+
+At a forge, spend gold to temper your active weapon, fit an attachment, or combine a compatible pair you already carry. Attachments and temper stay with a weapon when you drop it. Hold fire to charge Nail Driver or White Ember, then let go when the meter says **RELEASE!**.
 
 Shrines and reliquaries offer new rewards and upgrades. Look for a second shrine or reliquary through a side door in the first. Some boons reward switching between melee and ranged attacks, moving during fights, or cutting shots with a blade. Pause and hover over gear, relics, and boons for their effects.
 
@@ -66,7 +68,9 @@ Mossjaw's root traps mark a line across your path. Change direction after the ci
 
 Flank the Bulwark in Shield Line, destroy the nest before it summons more enemies in Brood Nest, and close both seals before leaving Twin Seals. Later rooms introduce Bellkeepers that rally nearby enemies, Cauterisers that set the floor on fire, and Threadbinders that link allies with a damaging beam.
 
-Destroy the Crown of Cinders' Furnace Anchors to remove its damage resistance. Anchors left alive at the last phase overload before disappearing.
+Use Interact near a seal or Cinderstep through it to blast nearby enemies. In the last three guardian fights, watch for a pink warning along the wall if you stick to the edges. Cut toward the center before it ignites.
+
+Destroy the Crown of Cinders' Furnace Anchors to remove its damage resistance. Each one blocks 36% of incoming damage before rounding. Anchors left alive at the last phase overload before disappearing.
 
 In cleared rooms, door labels match the minimap colors. **FIGHT** marks a new fight and **BACK** leads to a cleared one. Approach a marked route to see details such as the reward or shortcut price.
 

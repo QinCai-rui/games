@@ -18,6 +18,7 @@ function lk_lantern_reset() {
     lantern_ready_at = 0;
     bond_until = 0;
     bond_next = 0;
+    thread_flash_until = 0;
     bond_hits = [];
 }
 
@@ -134,6 +135,7 @@ function lk_bond_sweep() {
         var _t = clamp(((_e.px - lantern_x) * _dx + (_e.py - lantern_y) * _dy) / _len, 0, 1);
         if (point_distance(_e.px, _e.py, lantern_x + _t * _dx, lantern_y + _t * _dy) > _e.radius + 2) continue;
         array_push(bond_hits, _e);
+        thread_flash_until = world_tick + 14;
         lk_slow_enemy(_e, 60);
         lk_enemy_damage(_e, 9 + 3 * lk_lantern_growth(), point_direction(lantern_x, lantern_y, _e.px, _e.py), true);
         lk_ring(_e.px, _e.py, C_GOLD, 14, 12);
@@ -402,7 +404,19 @@ function lk_lantern_draw(_xx, _yy) {
         var _color = _thread ? C_GOLD : C_LILAC;
         var _px = player.px + _xx;
         var _py = player.py + _yy - 5;
-        if (_thread) lk_line(_x, _y, _px, _py, _color);
+        if (_thread) {
+            var _lit = world_tick < thread_flash_until;
+            var _edge = _lit ? C_GOLD : C_INK;
+            var _ox = abs(_px - _x) < abs(_py - _y) ? 1 : 0;
+            var _oy = 1 - _ox;
+            lk_line(_x - _ox, _y - _oy, _px - _ox, _py - _oy, _edge);
+            lk_line(_x + _ox, _y + _oy, _px + _ox, _py + _oy, _edge);
+            lk_line(_x, _y, _px, _py, _lit ? C_PAPER : C_GOLD);
+            if (_lit) {
+                var _pulse = (thread_flash_until - world_tick) / 14;
+                lk_diamond(lerp(_x, _px, _pulse), lerp(_y, _py, _pulse), 4, C_PAPER);
+            }
+        }
         for (var _i = 0; _i < 6; _i++) {
             var _t = ((bond_until - world_tick + _i * 20) mod 120) / 120;
             lk_diamond(lerp(_x, _px, _t), lerp(_y, _py, _t), 1, _thread ? C_PAPER : _color);

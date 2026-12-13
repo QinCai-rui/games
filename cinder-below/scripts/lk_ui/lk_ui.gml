@@ -313,6 +313,13 @@ function lk_draw_hud() {
         }
         lk_rect(_x, 250, _x + 101, 266, _active ? C_PANEL : C_DEEP);
         if (_active) lk_line(_x, 250, _x + 101, 250, _w.color);
+        var _limit = lk_forged_charge_limit(player.arms[_i]);
+        if (_active && _limit > 0 && variable_struct_exists(player, "forged_charge") && player.forged_charge > 0) {
+            var _full = player.forged_charge >= _limit;
+            lk_text_center(_full ? "RELEASE!" : "HOLD / RELEASE", _x + 51, 251, _full ? C_GOLD : C_PAPER);
+            lk_rect(_x + 4, 263, _x + 4 + floor(93 * player.forged_charge / _limit), 264, _full ? C_GOLD : C_TEAL);
+            continue;
+        }
         lk_text(string(_i + 1), _x + 3, 253, _active ? _w.color : C_MUTED);
         var _name = string_length(_w.name) <= 14 ? _w.name : string_copy(_w.name, 1, 13) + ".";
         lk_text(_name, _x + 12, 252, _active ? C_PAPER : C_MUTED);
@@ -379,7 +386,7 @@ function lk_draw_hud() {
     if (seals_left > 0) {
         lk_rect(63, 35, 205, 52, C_INK);
         lk_line(63, 51, 205, 51, C_LILAC);
-        lk_text_center("CLOSE SEALS " + string(array_length(room_seals) - seals_left) + " / 2", 134, 38, C_LILAC);
+        lk_text_center("STEP THROUGH SEALS " + string(2 - seals_left) + "/2", 134, 38, C_LILAC);
     } else if (banner_time > 0 && !_hunt) {
         draw_set_alpha(min(1, banner_time / 20));
         var _w = max(104, string_length(banner) * 7 + 20);
@@ -396,20 +403,26 @@ function lk_draw_hud() {
         var _text = (pad >= 0 ? "A" : "E") + "  " + _action.label;
         var _detail = variable_struct_exists(_action, "detail") ? _action.detail : "";
         var _compare = "";
+        var _fuse = "";
         if (_action.kind == "weapon") {
             var _slot = player.slot;
             var _old = player.arms[_slot];
             _compare = "OUT: " + weapons[_old].name + "  " + lk_weapon_details(_old, player.temper[_slot], true, player.attachments[_slot]);
             _detail = "IN: " + _detail + "  / " + lk_relay_name(_action.target.value);
+            if (variable_struct_exists(_action, "recipe")) {
+                _fuse = (pad >= 0 ? "LB" : "Q") + "  FUSE WITH " + weapons[player.arms[_action.fuse_slot]].name
+                    + " FOR " + weapons[LK_FUSION_FIRST + _action.recipe].name + " / 9G";
+            }
         }
-        var _w = max(string_length(_text), string_length(_detail), string_length(_compare)) * 6 + 14;
-        var _height = _compare != "" ? 36 : (_detail == "" ? 12 : 24);
+        var _w = max(string_length(_text), string_length(_detail), string_length(_compare), string_length(_fuse)) * 6 + 14;
+        var _height = _fuse != "" ? 48 : (_compare != "" ? 36 : (_detail == "" ? 12 : 24));
         var _x = clamp(round(player.px), _w / 2 + 9, 471 - _w / 2);
         var _y = clamp(round(player.py) + 8, 57, (_tour == "" ? 241 : 230) - _height);
         lk_rect(_x - _w / 2, _y, _x + _w / 2, _y + _height, C_INK);
         lk_text_center(_text, _x, _y + 1, C_GOLD);
         if (_detail != "") lk_text_center(_detail, _x, _y + 12, C_PAPER);
         if (_compare != "") lk_text_center(_compare, _x, _y + 23, C_MUTED);
+        if (_fuse != "") lk_text_center(_fuse, _x, _y + 35, C_LILAC);
     } else if (cell.clear && mode == LK_MODE.Play) lk_draw_route_hint();
     if (_tour != "") lk_draw_tour(_tour);
     if (!variable_struct_exists(player, "tour") && cell.kind == LK_ROOM.Landing && depth_no == 0 && world_tick < 520) {

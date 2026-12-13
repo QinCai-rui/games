@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.16.0+dev"
+#macro LK_VERSION "1.17.0+dev"
 
 function lk_input() {
     pad = -1;
@@ -816,11 +816,7 @@ function lk_interact(_action) {
                 if (variable_struct_exists(_loot, "lead_recipe") && !dungeon[2].clear) {
                     dungeon[2].hunt_weapon = fusion_recipes[_loot.lead_recipe][1];
                 }
-                for (var _i = array_length(cell.loot) - 1; _i >= 0; _i--) {
-                    var _other = cell.loot[_i];
-                    if (_other != _loot && variable_struct_exists(_other, "choice") && _other.choice) array_delete(cell.loot, _i, 1);
-                }
-                _loot.choice = false;
+                lk_finish_choice(_loot);
             }
             _loot.value = _old;
             _loot.temper = _temper;
@@ -830,7 +826,8 @@ function lk_interact(_action) {
         case "chest":
             cell.opened = true;
             _sound = snd_chest;
-            var _weapon = lk_weapon_stock(LK_STOCK.Cache, cell.seed, player.arms[0], -1, player.arms[1]);
+            var _weapon = lk_cache_partner();
+            if (_weapon < 0) _weapon = lk_weapon_stock(LK_STOCK.Cache, cell.seed, player.arms[0], -1, player.arms[1]);
             var _other = lk_weapon_stock(LK_STOCK.Cache, cell.seed * 13, player.arms[0], lk_armory_group(_weapon), player.arms[1]);
             var _first_drop = lk_drop(LK_LOOT.Weapon, 182, 141, _weapon);
             var _second_drop = lk_drop(LK_LOOT.Weapon, 298, 141, _other);
@@ -947,7 +944,7 @@ function lk_take_boon(_boon) {
     var _old_cooldown = lk_skill_cooldown();
     array_push(player.boons, _boon);
     switch (_boon) {
-        case LK_BOON.Armor: player.max_armor += 2; player.armor = player.max_armor; break;
+        case LK_BOON.Armor: player.max_armor += 1; player.armor = player.max_armor; break;
         case LK_BOON.Health: player.max_hp += 2; player.hp = min(player.max_hp, player.hp + 3); break;
         case LK_BOON.Damage: player.damage_scale *= LK_COAL_HEART_SCALE; break;
         case LK_BOON.Haste: player.haste *= 1.20; break;

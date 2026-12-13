@@ -217,6 +217,18 @@ function lk_furnish_objective_room(_room) {
             lk_add_prop(_room, 327, 155, 2);
             return true;
         case LK_FIGHT.TwinSeals:
+            if (depth_no mod 3 == 1) {
+                lk_add_prop(_room, 185, 143, 1);
+                lk_add_prop(_room, 295, 143, 1);
+                lk_add_prop(_room, 240, 143, 2);
+                return true;
+            }
+            if (depth_no mod 3 == 2) {
+                lk_add_prop(_room, 164, 99, 1);
+                lk_add_prop(_room, 316, 187, 1);
+                lk_add_prop(_room, 240, 143, 1);
+                return true;
+            }
             lk_add_prop(_room, 162, 111, 1);
             lk_add_prop(_room, 318, 175, 1);
             lk_add_prop(_room, 202, 174, 1);
@@ -328,6 +340,7 @@ function lk_hunt_draw(_xx, _yy) {
 }
 
 function lk_reset_room_objective() {
+    rim_pressure = 0;
     hunt_type = lk_hunt_type(cell);
     hunt_start = player.shots_returned;
     hunt_count = 0;
@@ -345,6 +358,8 @@ function lk_reset_room_objective() {
     seal_spawns = 0;
     if (cell.kind != LK_ROOM.Fight || cell.encounter != LK_FIGHT.TwinSeals) return;
     room_seals = [{px: 122, py: 104, used: cell.clear}, {px: 358, py: 182, used: cell.clear}];
+    if (depth_no mod 3 == 1) room_seals = [{px: 240, py: 90, used: cell.clear}, {px: 240, py: 196, used: cell.clear}];
+    if (depth_no mod 3 == 2) room_seals = [{px: 162, py: 184, used: cell.clear}, {px: 318, py: 102, used: cell.clear}];
     if (!cell.clear) {
         seals_left = array_length(room_seals);
         seal_wait = 150;
@@ -353,7 +368,16 @@ function lk_reset_room_objective() {
 }
 
 function lk_seals_step() {
-    if (seals_left == 0 || wave == 0 || seal_spawns == 0) return;
+    if (seals_left == 0 || wave == 0) return;
+    if (step_left > 0) {
+        for (var _i = 0; _i < array_length(room_seals); _i++) {
+            var _node = room_seals[_i];
+            if (_node.used || point_distance(player.px, player.py, _node.px, _node.py) > 19) continue;
+            lk_interact({kind: "seal", target: _node});
+            lk_field(_node.px, _node.py, 1, 8, 18, 54, C_MINT);
+        }
+    }
+    if (seals_left == 0 || seal_spawns == 0) return;
     seal_wait -= 1;
     if (seal_wait > 0) return;
     var _side = seal_spawns mod 2;
