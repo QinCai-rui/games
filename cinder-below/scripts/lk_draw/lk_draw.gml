@@ -591,7 +591,12 @@ function lk_draw_enemy(_e, _x, _y) {
     if (_e.elite) {
         lk_glow(_x, _y - 7, _e.radius + 9, C_GOLD, .34);
         var _elite_x = _encounter_actor && _e.tell > 0 ? _x + 9 : _x;
-        lk_diamond(_elite_x, _y - (_encounter_actor ? 36 : 28), 3, C_GOLD);
+        if (_e == hunt_captain) {
+            var _cy = _y - 29;
+            lk_rect(_x - 6, _cy - 5, _x + 6, _cy + 2, C_INK);
+            lk_rect(_x - 5, _cy - 1, _x + 5, _cy + 1, C_GOLD);
+            for (var _j = -1; _j <= 1; _j++) lk_diamond(_x + _j * 4, _cy - 3, 2, C_GOLD);
+        } else lk_diamond(_elite_x, _y - (_encounter_actor ? 36 : 28), 3, C_GOLD);
     }
     if (_e.emerge > 0) {
         draw_set_alpha(1 - _e.emerge / 26);
@@ -743,9 +748,11 @@ function lk_draw_shots(_xx, _yy) {
         draw_set_color(_b.color);
         draw_line_width(_tx, _ty, _x, _y, max(1, _b.radius - 1));
         if (!_b.friendly && _b.kind != LK_SHOT.WispStar && _b.kind != LK_SHOT.ThornSeed) {
-            lk_diamond(_x, _y, _b.radius + 1, C_INK);
-            lk_diamond(_x, _y, _b.radius, C_PINK);
-            lk_diamond(_x, _y, max(1, _b.radius - 2), merge_color(_b.color, C_PAPER, .45));
+            draw_set_color(C_INK);
+            draw_circle(_x, _y, _b.radius + 1, false);
+            draw_set_color(C_PINK);
+            draw_circle(_x, _y, _b.radius, false);
+            lk_rect(_x - 1, _y - 1, _x, _y, C_PAPER);
         } else {
             lk_diamond(_x, _y, _b.radius, _b.color);
         }
@@ -884,6 +891,7 @@ function lk_draw_game() {
     }
     draw_set_alpha(1);
     lk_room_setpiece(_xx, _yy);
+    lk_hunt_draw(_xx, _yy);
     lk_draw_route_marker(_xx, _yy);
     lk_draw_rupture_vents(_xx, _yy);
     lk_draw_seals(_xx, _yy);

@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.14.0+dev"
+#macro LK_VERSION "1.15.0+dev"
 
 function lk_input() {
     pad = -1;
@@ -875,7 +875,7 @@ function lk_interact(_action) {
             }
             break;
         case "shrine":
-            boon_options = lk_reward_choices(false, cell.kind == LK_ROOM.SparkShrine);
+            boon_options = lk_shrine_pair();
             if (array_length(boon_options) == 0) {
                 cell.shrine_used = true;
                 lk_drop(LK_LOOT.Coin, 240, 137, 8);

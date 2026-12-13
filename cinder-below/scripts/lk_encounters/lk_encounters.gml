@@ -256,7 +256,89 @@ function lk_furnish_objective_room(_room) {
     return false;
 }
 
+// Keep the direct route short if the player commits to the objective.
+// Defeating the whole pack is always a valid fallback.
+enum LK_HUNT { None, Lights, Captain, Return }
+
+function lk_hunt_type(_room) {
+    if (_room.kind != LK_ROOM.Fight || _room.encounter != LK_FIGHT.EliteHunt) return LK_HUNT.None;
+    return 1 + ((run_seed mod 3 + depth_no) mod 3);
+}
+
+function lk_hunt_label(_type) {
+    switch (_type) {
+        case LK_HUNT.Lights: return "TOUCH THREE FLAMES";
+        case LK_HUNT.Captain: return "SLAY THE CROWN";
+        case LK_HUNT.Return: return "RETURN THREE SHOTS";
+    }
+    return "";
+}
+
+function lk_hunt_step() {
+    if (hunt_type == LK_HUNT.None || wave == 0 || cell.clear) return;
+    var _won = false;
+    switch (hunt_type) {
+        case LK_HUNT.Captain:
+            _won = !is_undefined(hunt_captain) && !hunt_captain.alive;
+            break;
+        case LK_HUNT.Return:
+            hunt_count = min(3, player.shots_returned - hunt_start);
+            _won = hunt_count >= 3;
+            break;
+        case LK_HUNT.Lights:
+            for (var _i = 0; _i < array_length(hunt_lights); _i++) {
+                var _f = hunt_lights[_i];
+                if (_f.lit || point_distance(player.px, player.py, _f.px, _f.py) > 18) continue;
+                _f.lit = true;
+                hunt_count++;
+                step_wait = 0;
+                lk_ring(_f.px, _f.py, C_MINT, 35, 18);
+                lk_sound(snd_wick, .8 + hunt_count * .2);
+            }
+            _won = hunt_count >= 3;
+            break;
+    }
+    if (!_won) return;
+    // The escort flees. Never count or pay for kills the keeper didn't make.
+    for (var _i = 0; _i < array_length(enemies); _i++) {
+        var _e = enemies[_i];
+        lk_sparks(_e.px, _e.py - 8, C_LILAC, 10, 2);
+    }
+    enemies = [];
+    hunt_won = true;
+    lk_drop(LK_LOOT.Energy, player.px, player.py, 20);
+}
+
+function lk_hunt_draw(_xx, _yy) {
+    if (hunt_type != LK_HUNT.Lights || cell.clear) return;
+    for (var _i = 0; _i < array_length(hunt_lights); _i++) {
+        var _f = hunt_lights[_i];
+        var _x = _xx + _f.px;
+        var _y = _yy + _f.py;
+        var _col = _f.lit ? C_MINT : C_GOLD;
+        draw_set_alpha(_f.lit ? .28 : .75);
+        draw_set_color(_col);
+        draw_ellipse(_x - 17, _y - 10, _x + 17, _y + 10, true);
+        draw_set_alpha(1);
+        lk_rect(_x - 5, _y - 2, _x + 5, _y + 1, C_INK);
+        lk_rect(_x - 4, _y - 3, _x + 4, _y - 2, _col);
+        if (!_f.lit) lk_flame(_x, _y - 7, _i, C_GOLD);
+        else lk_diamond(_x, _y - 6, 2, C_MINT);
+    }
+}
+
 function lk_reset_room_objective() {
+    hunt_type = lk_hunt_type(cell);
+    hunt_start = player.shots_returned;
+    hunt_count = 0;
+    hunt_won = false;
+    hunt_captain = undefined;
+    hunt_lights = [];
+    if (hunt_type == LK_HUNT.Lights) {
+        var _flip = cell.seed mod 2 == 0;
+        hunt_lights = [{px: 151, py: _flip ? 88 : 197, lit: false},
+            {px: 329, py: _flip ? 88 : 197, lit: false}, {px: 240, py: _flip ? 199 : 86, lit: false}];
+    }
     room_seals = [];
     seals_left = 0;
     seal_wait = 0;

@@ -279,12 +279,18 @@ function lk_draw_hud() {
     lk_meter("EN", 102, 5, 41, player.energy, player.max_energy, C_BLUE, false);
     lk_loot_icon(LK_LOOT.Coin, 106, 15, 0);
     lk_text(string(player.coins), 115, 10, C_GOLD);
-    if (lk_active_weapon() != player.arms[player.slot]) lk_text("LOW EN: AUTO PISTOL", 94, 20, C_PINK);
-    lk_text_center(lk_route_stage_name(), 250, 3, C_PAPER, true);
+    if (lk_active_weapon() != player.arms[player.slot]) lk_text("LOW EN: PISTOL", 94, 20, C_PINK);
+    var _boss_room = !cell.clear && cell.kind == LK_ROOM.Boss;
+    var _hunt = !cell.clear && hunt_type != LK_HUNT.None;
+    if (!_boss_room && !_hunt) lk_text_center(lk_route_stage_name(), 250, 3, C_PAPER, true);
     var _depth = run_contract == LK_CONTRACT.Endless ? "DEPTH " + string(lk_run_depth()) : "DEPTH "
         + string(depth_no + 1) + " / " + string(array_length(stage_names));
-    lk_text_center(_depth, 250, 19, C_MUTED);
-    lk_minimap();
+    if (_hunt) {
+        lk_text_center(lk_hunt_label(hunt_type), 266, 2, C_GOLD);
+        var _score = hunt_type == LK_HUNT.Captain ? "" : string(hunt_count) + "/3  ";
+        lk_text_center(_score + "OR CLEAR THE ROOM", 266, 16, C_PAPER);
+    } else if (!_boss_room) lk_text_center(_depth, 250, 19, C_MUTED);
+    if (!_boss_room) lk_minimap();
 
     lk_rect(0, 246, 479, 269, C_INK);
     lk_line(0, 246, 479, 246, C_EDGE);
@@ -349,32 +355,24 @@ function lk_draw_hud() {
         }
         return;
     }
-    var _boss_room = !cell.clear && cell.kind == LK_ROOM.Boss;
     if (_boss_room) {
         for (var _i = 0; _i < array_length(enemies); _i++) {
             var _boss = enemies[_i];
             if (_boss.kind != LK_ENEMY.Boss || !_boss.alive) continue;
-            lk_rect(55, 35, 210, 54, C_INK);
-            lk_text_center(lk_guardian_name(cell), 132, 36, _boss.color);
-            lk_rect(60, 48, 204, 51, C_PANEL);
-            lk_rect(60, 48, 60 + floor(144 * max(0, _boss.hp / _boss.max_hp)), 50, _boss.color);
+            lk_text_center(lk_guardian_name(cell), 265, 0, _boss.color);
+            lk_rect(187, 12, 343, 15, C_PANEL);
+            lk_rect(187, 12, 187 + floor(156 * max(0, _boss.hp / _boss.max_hp)), 14, _boss.color);
             var _ability = lk_boss_ability(_boss);
             var _open = _boss.breach_until - world_tick;
             if (_open > 0) {
-                lk_rect(60, 52, 60 + floor(144 * _open / 66), 52, C_MINT);
+                lk_rect(187, 16, 187 + floor(156 * _open / 66), 16, C_MINT);
                 if (_ability == "") _ability = "GUARD BROKEN";
             } else if (_ability == "" && world_tick >= _boss.counter_ready && lk_relay_ready()) {
                 _ability = pad >= 0 ? "X + FIRE TO BREAK" : "TAB + FIRE TO BREAK";
             }
             var _anchors = floor_no == 4 && _boss.final_phase == 1 ? lk_crown_anchors() : 0;
-            if (_ability != "") {
-                lk_rect(55, 54, 210, 66, C_INK);
-                lk_text_center(_ability, 132, 54, C_GOLD);
-            }
-            if (_anchors > 0) {
-                lk_rect(55, 66, 210, 77, C_INK);
-                lk_text_center("SHIELDED BY " + string(_anchors) + (_anchors == 1 ? " ANCHOR" : " ANCHORS"), 132, 67, C_GOLD);
-            }
+            if (_anchors > 0) lk_text_right(string(_anchors) + " ANCHOR", 446, 19, C_GOLD);
+            if (_ability != "") lk_text_center(_ability, 275, 18, _open > 0 ? C_MINT : C_GOLD);
             break;
         }
     }
@@ -382,7 +380,7 @@ function lk_draw_hud() {
         lk_rect(63, 35, 205, 52, C_INK);
         lk_line(63, 51, 205, 51, C_LILAC);
         lk_text_center("CLOSE SEALS " + string(array_length(room_seals) - seals_left) + " / 2", 134, 38, C_LILAC);
-    } else if (banner_time > 0) {
+    } else if (banner_time > 0 && !_hunt) {
         draw_set_alpha(min(1, banner_time / 20));
         var _w = max(104, string_length(banner) * 7 + 20);
         var _banner_x = _boss_room ? 346 : 134;

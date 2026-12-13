@@ -46,6 +46,8 @@ Break a turquoise jar to slow and damage enemies nearby. Step through it to reco
 
 Cinderstep is a short directional dodge, separate from each keeper's skill. Step through incoming shots to steal them, send up to four back toward your aim, regain energy, and shorten the next cooldown. The gold marker above your keeper turns mint during a step. **RETURN xN** by the Step bar counts shots actually sent back.
 
+Sword doors offer a fast way through an elite fight. Touch three flames, defeat the crowned enemy, or return three shots, as shown in the top bar. Touching a flame refreshes Cinderstep. Complete the objective to scatter survivors and recover 20 energy, or wipe out the pack for its drops.
+
 Open a supply cache and choose one of two weapons. At a forge, spend gold to temper your active weapon, fit an attachment, or combine a compatible pair into one weapon. Attachments and temper stay with a weapon when you drop it. Open the Journal from the title screen to see the six fusion recipes. Hold fire to charge Nail Driver or White Ember, then release to fire.
 
 Shrines and reliquaries offer new rewards and upgrades. Look for a second shrine or reliquary through a side door in the first. Some boons reward switching between melee and ranged attacks, moving during fights, or cutting shots with a blade. Pause and hover over gear, relics, and boons for their effects.

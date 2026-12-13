@@ -77,7 +77,22 @@ function lk_first_shrine_boon(_preferred, _new, _upgrades, _skip = -1) {
     return -1;
 }
 
-function lk_reward_choices(_relic, _sparks = false) {
+function lk_shrine_pair() {
+    var _sparks = cell.kind == LK_ROOM.SparkShrine;
+    var _pair = lk_reward_choices(false, _sparks);
+    if (array_length(_pair) == 2 && variable_struct_exists(player, "last_shrine")
+        && array_contains(player.last_shrine, _pair[0]) && array_contains(player.last_shrine, _pair[1])) {
+        // Preserve the first slot (including emergency healing), rotate the alternative.
+        var _other = lk_reward_choices(false, _sparks, _pair[1]);
+        for (var _i = 0; _i < array_length(_other); _i++) {
+            if (_other[_i] != _pair[0] && _other[_i] != _pair[1]) { _pair[1] = _other[_i]; break; }
+        }
+    }
+    player.last_shrine = _pair;
+    return _pair;
+}
+
+function lk_reward_choices(_relic, _sparks = false, _exclude = -1) {
     var _catalog = _relic ? relic_catalog : boons;
     var _spark_pool = [LK_BOON.Haste, LK_BOON.Warm, LK_BOON.Edge, LK_BOON.Volley, LK_BOON.Focus,
         LK_BOON.StillWick, LK_BOON.Afterstroke, LK_BOON.KindledStep, LK_BOON.Guardfall];
@@ -95,7 +110,7 @@ function lk_reward_choices(_relic, _sparks = false) {
     }
     for (var _i = 0; _i < array_length(_catalog); _i++) {
         if (!_relic) {
-            if (_sparks && !array_contains(_spark_pool, _i)) continue;
+            if (_i == _exclude || (_sparks && !array_contains(_spark_pool, _i))) continue;
             if (!_sparks && _i == LK_BOON.StillWick) continue;
             if (_early_shrine && (_i == LK_BOON.Guardfall || _i == LK_BOON.Edge) && _blades == 0) continue;
             if (_early_shrine && _i == LK_BOON.Afterstroke && _blades != 1) continue;
@@ -113,6 +128,8 @@ function lk_reward_choices(_relic, _sparks = false) {
         if (lk_boon_rank(_cooldown) < boons[_cooldown].max_rank) return lk_reward_pair(_cooldown, _new, _upgrades);
     } else if (_early_shrine) {
         var _combat = [LK_BOON.Guardfall, LK_BOON.Afterstroke, LK_BOON.KindledStep, LK_BOON.Warm, LK_BOON.Damage];
+        var _rotate = irandom(array_length(_combat) - 1);
+        repeat (_rotate) array_push(_combat, array_shift(_combat));
         var _primary = -1;
         if (player.hp < player.max_hp) {
             _primary = lk_first_shrine_boon([LK_BOON.Health, LK_BOON.Armor, LK_BOON.Medic], _new, _upgrades);

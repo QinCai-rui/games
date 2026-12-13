@@ -206,6 +206,7 @@ function lk_spawn_wave() {
             lk_spawn(_type, 176, 120, true);
             lk_spawn(_type, 304, 167, true);
         }
+        if (hunt_type == LK_HUNT.Captain) hunt_captain = enemies[1];
         _count = 2 + min(floor_no, 2);
     } else if (_style == LK_FIGHT.Swarm) {
         _count += 2;
@@ -247,6 +248,7 @@ function lk_spawn_wave() {
         } else if (_later && _style == LK_FIGHT.EliteHunt && _i == 0) {
             _kind = floor_no < 3 ? _back[floor_no] : _front[floor_no];
         }
+        if (hunt_type == LK_HUNT.Return && _i < 2) _kind = _i == 0 ? LK_ENEMY.Sentry : LK_ENEMY.Spitter;
         lk_spawn(_kind, _px, _py, _elite);
     }
     if (wave > 1) {
@@ -313,7 +315,7 @@ function lk_finish_wave() {
         lk_drop(LK_LOOT.Heart, 220, 147, 2);
         lk_drop(LK_LOOT.Energy, 260, 147, 25);
     } else {
-        banner = "ROOM CLEAR";
+        banner = hunt_won ? "HUNT WON / +20 EN" : "ROOM CLEAR";
         if (irandom(5) == 0 || (player.hp <= 2 && irandom(1) == 0)) lk_drop(LK_LOOT.Heart, 240, 145, 2);
         if (cell.encounter == LK_FIGHT.EliteHunt) lk_trial_weapon();
         else if (irandom(5) == 0) lk_drop(LK_LOOT.Weapon, 240, 152, lk_weapon_stock(LK_STOCK.Drop));
@@ -1607,6 +1609,7 @@ function lk_play_step() {
         armory_secondary = false;
         if (mode == LK_MODE.Dead) return;
     }
+    lk_hunt_step();
     lk_finish_wave();
     lk_update_loot();
     lk_update_effects();

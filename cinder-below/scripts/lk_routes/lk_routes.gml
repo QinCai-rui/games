@@ -94,6 +94,8 @@ function lk_route_door_hint(_dir) {
     switch (lk_route_role(_target)) {
         case LK_ROUTE_ROOM.High:
             if (_target.clear) return "ELITE / CLEARED";
+            if (lk_hunt_type(_target) != LK_HUNT.None && !variable_struct_exists(_target, "hunt_weapon"))
+                return lk_hunt_label(lk_hunt_type(_target)) + " / WEAPON";
             if (variable_struct_exists(_target, "hunt_weapon")) return "ELITE / " + weapons[_target.hunt_weapon].name;
             var _variant = lk_route_variant();
             var _reward = _variant == 1 ? "FITTED WEAPON" : (_variant == 2 ? "+2 WEAPON" : "WEAPON");
