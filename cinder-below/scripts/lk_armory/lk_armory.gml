@@ -140,13 +140,46 @@ function lk_relay_swap() {
     relay_epoch++;
 }
 
+function lk_relay_name(_id) {
+    return ["PARRY", "LANCE", "SNARE"][lk_armory_group(_id)];
+}
+
 function lk_relay_fire() {
     relay_loaded = false;
     relay_ready_at = world_tick + 180;
     relay_flash_until = world_tick + 30;
-    // Fire outside the weapon's armory context: no fittings or on-hit triggers.
-    for (var _i = -1; _i <= 1; _i++) {
-        lk_shot(true, player.px, player.py, player.aim + _i * 13, 7.8, 3, C_GOLD, LK_SHOT.Relay);
+    // The incoming weapon determines the move. No fittings or on-hit triggers.
+    var _group = lk_armory_group(player.arms[player.slot]);
+    if (_group == 0) {
+        // A ranged cut makes swapping into a blade useful before closing in.
+        var _caught = 0;
+        for (var _i = 0; _i < array_length(shots); _i++) {
+            var _b = shots[_i];
+            if (_b.friendly || _b.life <= 1 || point_distance(player.px, player.py, _b.px, _b.py) > 67) continue;
+            _b.life = 1;
+            _caught++;
+            lk_sparks(_b.px, _b.py, C_MINT, 4, 1.4);
+        }
+        lk_ring(player.px, player.py, C_MINT, 67, 15);
+        if (_caught > 0) {
+            step_wait = 0;
+            lk_sound(snd_catch);
+            lk_floater(player.px, player.py - 20, "STEP READY", C_MINT);
+        }
+        var _cut = lk_shot(true, player.px, player.py, player.aim, 7, 6 + min(3, _caught) * 2, C_MINT, LK_SHOT.Relay);
+        _cut.pierce = 3;
+        _cut.radius = 6;
+        _cut.life = 23;
+    } else if (_group == 1) {
+        var _bolt = lk_shot(true, player.px, player.py, player.aim, 9, 7, C_GOLD, LK_SHOT.Relay);
+        _bolt.pierce = 4;
+        _bolt.bounces = 1;
+    } else {
+        var _dist = is_undefined(player.target) ? 80 : min(144, point_distance(player.px, player.py, player.target.px, player.target.py));
+        var _pool = lk_field(player.px + lengthdir_x(_dist, player.aim), player.py + lengthdir_y(_dist, player.aim),
+            0, 4, 3, 44, C_TEAL);
+        _pool.duration = 75;
+        _pool.life = _pool.duration + _pool.windup;
     }
     lk_ring(player.px, player.py - 5, C_GOLD, 25, 12, 2, player.aim);
     lk_sound(snd_wick, 1.35);

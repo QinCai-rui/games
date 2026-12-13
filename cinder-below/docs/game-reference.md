@@ -77,7 +77,7 @@ Shrines offer up to two choices. Picking a boon you own adds one rank, up to its
 | ![iron bark](reference-art/iron-bark.png) | Iron Bark | 3 | Ash | +2 maximum armor and refill it, each rank. |
 | ![bloodroot](reference-art/bloodroot.png) | Bloodroot | 3 | Ash | +2 maximum HP and heal 3 HP, each rank. |
 | ![coal heart](reference-art/coal-heart.png) | Coal Heart | 3 | Ash | Multiply damage scaling by 1.20 per rank. This affects weapons and skills that use the damage stat. |
-| ![quicken](reference-art/quicken.png) | Quicken | 3 | Ash and Sparks | Multiply attack rate and skill recharge rate by 1.20 per rank. This divides the delay and cooldown by 1.20, with rounding. |
+| ![quicken](reference-art/quicken.png) | Quicken | 3 | Ash and Sparks | Multiply attack rate by 1.20 per rank. Skill recharge is independent. |
 | ![deep cell](reference-art/deep-cell.png) | Deep Cell | 3 | Ash | +30 maximum energy and refill it, each rank. |
 | ![fleetfoot](reference-art/fleetfoot.png) | Fleetfoot | 3 | Ash | Multiply movement speed by 1.15 per rank. |
 | ![warm chamber](reference-art/warm-chamber.png) | Warm Chamber | 1 | Ash and Sparks | Casting a skill makes the next attack free. |
@@ -85,7 +85,7 @@ Shrines offer up to two choices. Picking a boon you own adds one rank, up to its
 | ![volley rhythm](reference-art/volley-rhythm.png) | Volley Rhythm | 1 | Ash and Sparks | Every sixth qualifying ranged attack fires two extra side shots at 61% damage, rounded up with a minimum of 2. |
 | ![cinder focus](reference-art/cinder-focus.png) | Cinder Focus | 2 | Ash and Sparks | Rank 1 lowers paid weapon attacks by 1 energy. Rank 2 lowers them by 2. Paid attacks cost at least 1. |
 | ![medics vow](reference-art/medics-vow.png) | Medic's Vow | 2 | Ash | Heal 1 HP every fourth combat clear at rank 1, or every third at rank 2. The counter includes earlier clears. |
-| ![still wick](reference-art/still-wick.png) | Still Wick | 2 | Sparks | Reduce skill cooldown by 12% at rank 1 and 24% at rank 2. This stacks with Quicken. |
+| ![still wick](reference-art/still-wick.png) | Still Wick | 2 | Sparks | Reduce skill cooldown by 12% at rank 1 and 24% at rank 2. |
 | | Afterstroke | 1 | Ash and Sparks | A melee hit within the last 100 steps boosts the next ranged attack by 24%. |
 | | Kindled Step | 1 | Ash and Sparks | Moving 110 pixels during combat boosts the next attack by 24%. |
 | | Crossdraft | 1 | Ash | Side and rear hits push mobile enemies farther. |

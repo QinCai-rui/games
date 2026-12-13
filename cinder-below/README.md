@@ -40,7 +40,9 @@ When combat repair is enabled, Shrines of Ash on the first two stages offer boon
 
 Weapon pickups and shop stock show damage, energy cost and attack type. **LOW EN: AUTO PISTOL** means the Ember Pistol is filling in until you can afford another shot with your selected weapon. Auto-fire waits between waves and stops on a clear until you release it. You can still aim manually to break crates.
 
-**Relay:** Land a hit with your equipped weapon and swap within two seconds while the reserve slot glows gold. Aim and fire the other weapon for free, plus a fan of three gold bolts dealing 3 damage each. Charge weapons release the fan when you let go. Relay takes three seconds to recharge, stacks with Storm Moth's zap and preserves a banked Warm Chamber shot. Swapping back or ending the fight cancels an unused Relay.
+**Relay:** Land a hit with your equipped weapon and swap within two seconds while the reserve slot glows gold. Your first attack is free. Swap to a blade for Parry, which cuts a path, erases nearby shots and refreshes Cinderstep if it catches one. Ranged weapons send a piercing Lance that banks off a wall. Area weapons lay a slowing Snare. Charge weapons trigger on release. Relay takes three seconds to recharge, stacks with Storm Moth's zap and preserves a banked Warm Chamber shot. Swapping back or ending the fight cancels an unused Relay.
+
+Break a turquoise jar to slow and damage enemies nearby. Step through it to recover six energy too.
 
 Cinderstep is a short directional dodge, separate from each keeper's skill. Step through incoming shots to steal them, send up to four back toward your aim, regain energy, and shorten the next cooldown. The gold marker above your keeper turns mint during a step. **RETURN xN** by the Step bar counts shots actually sent back.
 

@@ -84,7 +84,7 @@ function lk_tour_prompt() {
         if (!lk_tour_seen(LK_TOUR.Combat) && (_fight_time >= 240 || lk_tour_seen(LK_TOUR.Skill))) {
             return pad >= 0 ? "B THROUGH SHOTS TO SEND THEM BACK." : "SHIFT THROUGH SHOTS TO SEND THEM BACK.";
         }
-        if (lk_relay_ready()) return (pad >= 0 ? "X" : "TAB") + " NOW: SWAP FOR A FREE SHOT AND 3 BOLTS.";
+        if (lk_relay_ready()) return (pad >= 0 ? "X" : "TAB") + " SWAP: FREE ATTACK + " + ["CLEAR SHOTS", "PIERCE", "SLOW FIELD"][lk_armory_group(player.arms[1 - player.slot])] + ".";
     }
     if (tour_topic < 0 || world_tick - tour_started >= 510) return "";
     var _second = world_tick - tour_started >= 240;

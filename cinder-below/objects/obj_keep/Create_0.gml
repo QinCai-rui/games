@@ -52,7 +52,7 @@ boons = [
     {name: "IRON BARK", short: "BARK", note: "+2 MAX ARMOR. REFILL ARMOR.", max_rank: 3, tint: C_TEAL},
     {name: "BLOODROOT", short: "BLOOD", note: "+2 MAX HEALTH. HEAL 3.", max_rank: 3, tint: C_PINK},
     {name: "COAL HEART", short: "COAL", note: "+20% WEAPON DAMAGE.", max_rank: 3, tint: C_GOLD},
-    {name: "QUICKEN", short: "QUICK", note: "+20% ATTACK AND SKILL RECHARGE SPEED.", max_rank: 3, tint: C_LILAC},
+    {name: "QUICKEN", short: "QUICK", note: "+20% ATTACK SPEED.", max_rank: 3, tint: C_LILAC},
     {name: "DEEP CELL", short: "CELL", note: "+30 MAX ENERGY. REFILL ENERGY.", max_rank: 3, tint: C_BLUE},
     {name: "FLEETFOOT", short: "FLEET", note: "+15% MOVEMENT SPEED.", max_rank: 3, tint: C_MINT},
     {name: "WARM CHAMBER", short: "WARM", note: "YOUR SKILL MAKES THE NEXT ATTACK FREE.", max_rank: 1, tint: C_GOLD},

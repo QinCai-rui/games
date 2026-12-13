@@ -296,7 +296,8 @@ function lk_draw_hud() {
         if (!_active && (_relay || relay_loaded || relay_flash_until > world_tick)) {
             var _fired = relay_flash_until > world_tick;
             var _pulse = _fired ? (relay_flash_until - world_tick) / 30 : .5 + .5 * dsin(world_tick * 10);
-            var _label = _relay ? (pad >= 0 ? "X RELAY" : "TAB RELAY") : (_fired ? "RELAY +3" : "RELAY LOADED");
+            var _move = lk_relay_name(player.arms[_relay ? _i : player.slot]);
+            var _label = _relay ? (pad >= 0 ? "X " : "TAB ") + _move : _move + (_fired ? "!" : " READY");
             lk_rect(_x, 250, _x + 101, 266, merge_color(C_PANEL, C_GOLD, _pulse * (_fired ? .55 : .15)));
             lk_border(_x, 250, _x + 101, 266, C_GOLD);
             lk_diamond(_x + 10, 258, 3, C_GOLD);
@@ -590,7 +591,7 @@ function lk_draw_pause() {
         lk_text(weapons[LK_FUSION_FIRST + _fuse].name, 55, 203, C_PAPER);
     } else {
         lk_text("RELAY: HIT THEN SWAP", 55, 191, C_GOLD);
-        lk_text("FREE SHOT + 3 BOLTS", 55, 203, C_PAPER);
+        lk_text("FREE SHOT + " + lk_relay_name(player.arms[1 - player.slot]), 55, 203, C_PAPER);
     }
     lk_text("F11 SCREEN   F10 " + (integer_scaling ? "INT" : "FIT"), 55, 219, C_MUTED);
     lk_text(LK_VERSION, 55, 232, C_MUTED);

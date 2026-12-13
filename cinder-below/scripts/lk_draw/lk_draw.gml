@@ -199,11 +199,15 @@ function lk_prop_draw(_p, _x, _y) {
         lk_line(_x - 5, _y - 10, _x + 5, _y - 3, $6B809F);
         lk_rect(_x - 7, _y - 11, _x - 6, _y - 2, $34435D);
     } else {
-        lk_rect(_x - 5, _y - 11, _x + 5, _y - 2, $382B43);
-        lk_rect(_x - 4, _y - 10, _x + 3, _y - 3, $806654);
-        lk_rect(_x - 5, _y - 8, _x + 5, _y - 5, $AC8E69);
-        lk_rect(_x - 3, _y - 10, _x - 2, _y - 3, $B7AD82);
-        lk_rect(_x - 3, _y - 12, _x + 3, _y - 11, $625E53);
+        lk_rect(_x - 6, _y - 12, _x + 6, _y - 2, C_INK);
+        lk_rect(_x - 4, _y - 14, _x + 4, _y, C_INK);
+        lk_rect(_x - 5, _y - 11, _x + 5, _y - 3, $645338);
+        lk_rect(_x - 4, _y - 8, _x + 4, _y - 2, $897435);
+        lk_rect(_x - 4, _y - 9, _x + 3, _y - 7, C_TEAL);
+        lk_rect(_x - 3, _y - 11, _x - 2, _y - 5, C_MINT);
+        lk_rect(_x - 3, _y - 13, _x + 3, _y - 12, $688AAE);
+        lk_diamond(_x + 1, _y - 7, 2, C_PAPER);
+        lk_diamond(_x + 2, _y - 17 + round(dsin(tick * 5)), 1, C_TEAL);
     }
 }
 

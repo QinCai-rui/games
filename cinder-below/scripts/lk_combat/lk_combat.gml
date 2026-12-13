@@ -491,6 +491,16 @@ function lk_break_prop(_prop, _power) {
     _prop.hp -= max(1, floor(_power / 4));
     if (_prop.hp > 0) return;
     _prop.alive = false;
+    if (_prop.kind == 2 && !cell.clear) {
+        // The jar belongs to the room. Enemy shots can set it off too.
+        var _source = armory_source;
+        armory_source = undefined;
+        var _frost = lk_field(_prop.px, _prop.py, 0, 3, 2 + floor_no, 52, C_TEAL);
+        _frost.duration = 82;
+        _frost.life = _frost.duration + _frost.windup;
+        armory_source = _source;
+        lk_ring(_prop.px, _prop.py, C_MINT, 52, 19);
+    }
     lk_sparks(_prop.px, _prop.py - 6, _prop.kind == 2 ? C_BLUE : C_GOLD, 10, 2);
     if (irandom(2) == 0) lk_drop(LK_LOOT.Coin, _prop.px, _prop.py, 1);
 }
@@ -667,7 +677,7 @@ function lk_fire_weapon(_id) {
 
 function lk_skill_cooldown() {
     var _wick = 1 - .12 * lk_boon_rank(LK_BOON.StillWick);
-    return max(1, round(heroes[hero_id].recharge * _wick / player.haste));
+    return max(1, round(heroes[hero_id].recharge * _wick));
 }
 
 function lk_use_skill() {
@@ -1398,6 +1408,13 @@ function lk_cinderstep() {
     if (step_left mod 2 == 1) lk_ring(player.px, player.py, C_GOLD, 0, 12, 3, player.facing);
     repeat (2) lk_move(player, lengthdir_x(2.65, step_angle), lengthdir_y(2.65, step_angle), 5, true);
     lk_sparks(player.px, player.py - 4, C_GOLD, 2, .85);
+    for (var _i = 0; _i < array_length(cell.props); _i++) {
+        var _jar = cell.props[_i];
+        if (_jar.kind == 2 && _jar.alive && point_distance(player.px, player.py, _jar.px, _jar.py) <= 22) {
+            lk_break_prop(_jar, 12);
+            player.energy = min(player.max_energy, player.energy + 6);
+        }
+    }
     for (var _i = array_length(shots) - 1; _i >= 0; _i--) {
         var _b = shots[_i];
         if (_b.friendly || _b.life <= 1 || point_distance(player.px, player.py, _b.px, _b.py) > 19 + _b.radius) continue;

@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.12.0+dev"
+#macro LK_VERSION "1.13.0+dev"
 
 function lk_input() {
     pad = -1;
@@ -121,18 +121,24 @@ function lk_sound(_sound, _pitch = 1) {
     // Instance gain multiplies each sound resource's own mix level.
     var _gain = sfx_level * .25;
     if (_sound == snd_fire) {
-        _gain *= .78;
+        _gain *= .52;
+    } else if (_sound == snd_blade) {
+        _gain *= .50;
+    } else if (_sound == snd_heavy || _sound == snd_blast) {
+        _gain *= .73;
     } else if (_sound == snd_hit) {
         if (tick - sfx_hit_at < 3) return;
         sfx_hit_at = tick;
-        _gain *= .72;
+        _gain *= .38;
     } else if (_sound == snd_kill) {
         if (tick - sfx_kill_at < 3) return;
         sfx_kill_at = tick;
+        _gain *= .68;
     } else if (_sound == snd_pick && _pitch == 1.32) {
         // Only coins use this pitch. Never suppress a heart or weapon pickup.
         if (tick - sfx_coin_at < 4) return;
         sfx_coin_at = tick;
+        _gain *= .46;
     }
     var _instance = audio_play_sound(_sound, 2, false, _gain);
     if (_instance != -1) audio_sound_pitch(_instance, _pitch);
@@ -433,13 +439,14 @@ function lk_furnish(_cell) {
             lk_add_prop(_cell, 124, 185, 0);
             lk_add_prop(_cell, 141, 185, 2);
             lk_add_prop(_cell, 354, 103, 0);
-            lk_add_prop(_cell, 372, 108, 0);
+            lk_add_prop(_cell, 372, 108, 2);
             break;
         case 2:
             lk_add_prop(_cell, 168, 97, 1);
             lk_add_prop(_cell, 315, 97, 1);
             lk_add_prop(_cell, 168, 191, 1);
             lk_add_prop(_cell, 315, 191, 1);
+            lk_add_prop(_cell, 240, 143, 2);
             break;
         case 3:
             lk_add_prop(_cell, 225, 142, 2);
@@ -950,7 +957,7 @@ function lk_take_boon(_boon) {
         case LK_BOON.Edge: player.traits[1] = true; break;
         case LK_BOON.Volley: player.traits[2] = true; break;
     }
-    if (_boon == LK_BOON.Haste || _boon == LK_BOON.StillWick) {
+    if (_boon == LK_BOON.StillWick) {
         player.skill_wait = round(player.skill_wait * lk_skill_cooldown() / _old_cooldown);
     }
     mode = LK_MODE.Play;
