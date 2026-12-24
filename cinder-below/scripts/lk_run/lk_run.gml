@@ -128,7 +128,7 @@ function lk_sound(_sound, _pitch = 1) {
     if (_sound == snd_fire) {
         shot_voice = (shot_voice + 1) mod 3;
         if (shot_voice == 1) _sound = snd_flint;
-        _gain *= .83;
+        _gain *= .56;
     } else if (_sound == snd_ratchet) {
         _gain *= .74;
     } else if (_sound == snd_charge || _sound == snd_gate) {
@@ -138,11 +138,11 @@ function lk_sound(_sound, _pitch = 1) {
     } else if (_sound == snd_blade) {
         _gain *= .50;
     } else if (_sound == snd_heavy || _sound == snd_blast) {
-        _gain *= .73;
+        _gain *= .58;
     } else if (_sound == snd_hit) {
         if (tick - sfx_hit_at < 3) return;
         sfx_hit_at = tick;
-        _gain *= .59;
+        _gain *= .48;
     } else if (_sound == snd_kill) {
         if (tick - sfx_kill_at < 3) return;
         sfx_kill_at = tick;
