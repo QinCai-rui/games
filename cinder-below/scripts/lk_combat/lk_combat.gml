@@ -166,6 +166,9 @@ function lk_spawn(_kind, _x = -1, _y = -1, _elite = false, _summoned = false, _h
         _e.chip_damage = 0;
         _e.breach_until = 0;
         _e.counter_ready = 0;
+        _e.riposte = 0;
+        _e.riposte_ready = world_tick + LK_BOSS_INTRO + 150;
+        _e.riposte_angle = 0;
         if (_e.guardian != LK_GUARDIAN.Original) lk_guardian_start(_e);
     }
     return _e;
@@ -233,6 +236,14 @@ function lk_spawn_wave() {
         } else if (_style == LK_FIGHT.Swarm) {
             var _rushers = [LK_ENEMY.Skulk, LK_ENEMY.Charger, LK_ENEMY.Leech, LK_ENEMY.Prism, LK_ENEMY.Bruiser];
             _kind = _rushers[floor_no];
+            // Stagger the rush so that the second group intercepts an escape.
+            if (_i == _count - 1) _kind = _back[floor_no];
+        } else if (wave > 1 && _style == LK_FIGHT.Ambush && _i < 3) {
+            // A rear gunner covers two flankers. Mirror the approach around the keeper.
+            _kind = _i == 0 ? _back[floor_no] : _front[floor_no];
+            _px = _i == 0 ? (player.px < 240 ? 378 : 102) : clamp(player.px + (player.px < 240 ? 87 : -87), 90, 390);
+            _py = _i == 0 ? KEEP_MID_Y : (_i == 1 ? 86 : 200);
+            if (!is_undefined(lk_prop_at(_px, _py, 14))) _px = -1;
         } else if (depth_no == 0 && cell_index == 1 && _style == LK_FIGHT.Ambush && _i < 4) {
             _kind = [LK_ENEMY.Sentry, LK_ENEMY.Spitter, LK_ENEMY.Charger, LK_ENEMY.Skulk][_i];
             if (_i < 2) {
@@ -249,7 +260,11 @@ function lk_spawn_wave() {
             _kind = floor_no < 3 ? _back[floor_no] : _front[floor_no];
         }
         if (hunt_type == LK_HUNT.Return && _i < 2) _kind = _i == 0 ? LK_ENEMY.Sentry : LK_ENEMY.Spitter;
-        lk_spawn(_kind, _px, _py, _elite);
+        var _spawned = lk_spawn(_kind, _px, _py, _elite);
+        if (_style == LK_FIGHT.Swarm && _i mod 2 == 1 && _i < _count - 1) {
+            _spawned.emerge += 35;
+            _spawned.phase = 2 * floor(_spawned.phase / 2);
+        }
     }
     if (wave > 1) {
         banner = "WAVE " + string(wave) + " / " + string(wave_count);
@@ -262,8 +277,7 @@ function lk_finish_wave() {
     if (mode != LK_MODE.Play || cell.clear || wave_wait >= 0 || seals_left > 0) return;
     var _early = wave == 1 && !lk_standard_contract() && lk_moss_reinforcements();
     if (array_length(enemies) > (_early ? 1 : 0)) return;
-    relay_until = 0;
-    relay_loaded = false;
+
     if (!is_undefined(wall_volley)) {
         // An interrupted windup doesn't spend the event. Retell it on the new wave's wall.
         wall_volley = undefined;
@@ -271,9 +285,13 @@ function lk_finish_wave() {
         hazard_wait = 45;
     }
     if (wave < wave_count) {
-        wave_wait = _early ? 18 : 50;
+        wave_wait = _early ? 18 : 34;
+        // Carry a live swap through the gap and the untargetable spawn frames.
+        if (relay_until > world_tick) relay_until = world_tick + 120;
         return;
     }
+    relay_until = 0;
+    relay_loaded = false;
     cell.clear = true;
     auto_fire_blocked = auto_fire_held;
     lk_tour_clear();
@@ -354,8 +372,10 @@ function lk_aim() {
     var _angle = player.aim;
     for (var _i = 0; _i < array_length(enemies); _i++) {
         var _e = enemies[_i];
-        if (!_e.alive) continue;
+        if (!_e.alive || _e.emerge > 9) continue;
         var _distance = point_distance(player.px, player.py, _e.px, _e.py);
+        // Prefer an imminent attack over a slightly nearer idle target.
+        if (_e.tell > 0 || _e.dash > 0) _distance -= min(26, _distance * .26);
         if (!lk_line_clear(player.px, player.py, _e.px, _e.py)) _distance += 220;
         if (_distance < _best) {
             _best = _distance;
@@ -413,10 +433,15 @@ function lk_breach_guard() {
         if (lk_ram_shell(_boss)) {
             _boss.shell_hits = 0;
         }
+        if (_boss.riposte > 0) {
+            _boss.riposte = 0;
+            _boss.cool = max(_boss.cool, 42);
+            lk_floater(_boss.px, _boss.py - 25, "INTERRUPT", C_MINT);
+        }
         _boss.breach_until = world_tick + 66;
         _boss.counter_ready = world_tick + 180;
         lk_ring(_boss.px, _boss.py - 9, C_MINT, 38, 18);
-        lk_sound(snd_shield, 1.29);
+        lk_sound(snd_breach);
         lk_sparks(_boss.px, _boss.py - 9, C_MINT, 12, 2);
     }
 }
@@ -844,6 +869,7 @@ function lk_player_hurt(_power, _cause) {
     flash_screen = 9;
     shaking = 7;
     lk_sparks(player.px, player.py - 8, C_PINK, 12, 2.0);
+    if (_shielded && player.armor == 0) lk_sound(snd_breach, .68);
     lk_sound(_shielded || _ward_hit > 0 ? snd_shield : snd_hurt, _shielded && player.armor == 0 ? .83 : 1);
     if (player.hp == 0) {
         if (lk_relic_rank(LK_RELIC.Knot) > 0 && !player.knot_spent) {
@@ -922,12 +948,37 @@ function lk_enemy_open_ring(_e, _count, _opening, _speed, _color, _kind = LK_SHO
 }
 
 function lk_charge_sound(_enemy) {
-    if (world_tick - charge_sound_at < 17) return;
+    if (_enemy.kind != LK_ENEMY.Boss && world_tick - charge_sound_at < 20) return;
     charge_sound_at = world_tick;
     lk_sound(snd_charge, _enemy.kind == LK_ENEMY.Boss ? .77 : random_range(.95, 1.19));
 }
 
+// Use an idle recovery window. Never replace a committed move or a phase change.
+function lk_guardian_riposte(_e, _toward, _range) {
+    if (_e.riposte > 0) {
+        _e.riposte--;
+        if (_e.riposte == 0) {
+            lk_enemy_burst(_e, 5, _e.riposte_angle, 14, 2.85, C_GOLD);
+            lk_sound(snd_heavy, .86);
+            _e.cool = max(_e.cool, 24);
+        }
+        return true;
+    }
+    if (_e.guardian != LK_GUARDIAN.Original || depth_no >= 6 || _e.cool < 14
+        || _e.tell > 0 || _e.echo > 0 || _e.dash > 0 || _e.transition > 0
+        || world_tick < max(_e.riposte_ready, _e.counter_ready) || _range < 66
+        || !is_undefined(wall_volley) || (_e.needs_escort && _e.hp <= _e.max_hp * .5)
+        || lk_guardian_open_health(_e) > _e.max_hp * LK_GUARDIAN_OPENING * .70) return false;
+    _e.riposte = 40;
+    _e.riposte_ready = world_tick + 330;
+    _e.riposte_angle = _toward;
+    lk_ring(_e.px, _e.py, C_GOLD, 33, 40);
+    lk_sound(snd_charge, .64);
+    return true;
+}
+
 function lk_boss_step(_e, _toward, _range) {
+    if (lk_guardian_riposte(_e, _toward, _range)) return;
     if (depth_no >= 5 && _e.transition <= 0) {
         // Staying on the perimeter heats the nearest wall. Cutting inside cools it.
         var _dx = min(player.px - KEEP_LEFT, KEEP_RIGHT - player.px);
@@ -1052,7 +1103,7 @@ function lk_enemy_step(_e) {
         _e.echo -= 1;
         if (_e.echo mod 8 == 0) {
             lk_enemy_burst(_e, 1, _e.angle, 0, LK_SENTRY_SHOT_SPEED, C_PINK, LK_SHOT.Pellet, 2);
-            lk_sound(snd_fire, 1.52);
+            if (_e.echo == (_e.elite ? 32 : 16)) lk_sound(snd_ratchet, 1.48);
             lk_sparks(_e.px, _e.py - 6, C_PINK, 3, 1.0);
         }
     }
@@ -1475,7 +1526,8 @@ function lk_cinderstep() {
             lk_lantern_catch();
             lk_ring(player.px, player.py - 4, C_GOLD, 32, 16);
             lk_sound(snd_catch);
-            step_wait = min(step_wait, 48);
+            step_wait = min(step_wait, 48 - 3 * player.wind_rank);
+            player.skill_wait = max(0, player.skill_wait - 18 * player.wind_rank);
         }
         step_caught++;
     }
@@ -1542,8 +1594,8 @@ function lk_play_step() {
             player.slot = _slot;
             lk_lantern_swap();
             lk_tour_record(LK_TOUR.Swap);
-            player.fire_wait = max(player.fire_wait, 6);
-            lk_sound(snd_pick, .72);
+            player.fire_wait = relay_loaded ? 2 : max(player.fire_wait, 6);
+            lk_sound(snd_ratchet, relay_loaded ? 1.25 : .88);
         }
     }
     player.aim = lk_aim();
@@ -1552,7 +1604,7 @@ function lk_play_step() {
     step_wait = max(0, step_wait - 1);
     if (step_pressed && step_wait == 0 && player.dash_time == 0 && !skill_pressed) {
         step_angle = (move_x != 0 || move_y != 0) ? point_direction(0, 0, move_x, move_y) : player.aim;
-        step_wait = 96;
+        step_wait = 96 - 6 * player.wind_rank;
         step_left = 9;
         step_caught = 0;
         lk_lantern_step_origin();

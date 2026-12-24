@@ -296,6 +296,9 @@ function lk_champion_step(_e, _toward, _range) {
             if (lk_charge_step(_e)) {
                 // Bait Mossjaw into cover to cancel the ring and get a safe melee opening.
                 _e.transition = 54;
+                // A successful bait always pays off, even if Relay is cooling down.
+                _e.breach_until = max(_e.breach_until, world_tick + 54);
+                lk_sound(snd_breach, .91);
                 _e.cool = 74;
                 lk_sparks(_e.px, _e.py - 5, C_GOLD, 16, 1.8);
                 lk_sound(snd_blast, .73);

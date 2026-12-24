@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.17.1+dev"
+#macro LK_VERSION "1.18.0+dev"
 
 function lk_input() {
     pad = -1;
@@ -120,8 +120,21 @@ function lk_sound(_sound, _pitch = 1) {
     if (muted || sfx_level == 0) return;
     // Instance gain multiplies each sound resource's own mix level.
     var _gain = sfx_level * .25;
+    var _priority = 2;
+    if (_sound == snd_hurt || _sound == snd_breach || _sound == snd_catch || _sound == snd_charge) {
+        _priority = 4;
+        mix_recover = max(mix_recover, _sound == snd_charge ? 10 : 17);
+    }
     if (_sound == snd_fire) {
-        _gain *= .52;
+        shot_voice = (shot_voice + 1) mod 3;
+        if (shot_voice == 1) _sound = snd_flint;
+        _gain *= .83;
+    } else if (_sound == snd_ratchet) {
+        _gain *= .74;
+    } else if (_sound == snd_charge || _sound == snd_gate) {
+        _gain *= .70;
+    } else if (_sound == snd_clear || _sound == snd_wick || _sound == snd_pick && _pitch != 1.32) {
+        _gain *= .67;
     } else if (_sound == snd_blade) {
         _gain *= .50;
     } else if (_sound == snd_heavy || _sound == snd_blast) {
@@ -129,22 +142,45 @@ function lk_sound(_sound, _pitch = 1) {
     } else if (_sound == snd_hit) {
         if (tick - sfx_hit_at < 3) return;
         sfx_hit_at = tick;
-        _gain *= .38;
+        _gain *= .59;
     } else if (_sound == snd_kill) {
         if (tick - sfx_kill_at < 3) return;
         sfx_kill_at = tick;
-        _gain *= .68;
+        _gain *= .48;
     } else if (_sound == snd_pick && _pitch == 1.32) {
         // Only coins use this pitch. Never suppress a heart or weapon pickup.
         if (tick - sfx_coin_at < 4) return;
         sfx_coin_at = tick;
-        _gain *= .46;
+        _gain *= .32;
     }
-    var _instance = audio_play_sound(_sound, 2, false, _gain);
+    if (_priority == 2 && mix_recover > 0) _gain *= .76;
+    var _instance = audio_play_sound(_sound, _priority, false, _gain);
     if (_instance != -1) audio_sound_pitch(_instance, _pitch);
 }
 
+function lk_furnace_air() {
+    var _inside = mode == LK_MODE.Play || mode == LK_MODE.Pause || mode == LK_MODE.Boon || mode == LK_MODE.Lantern;
+    if (!_inside || muted || sfx_level == 0) {
+        if (air_voice != -1) audio_stop_sound(air_voice);
+        air_voice = -1;
+        air_gain = 0;
+        return;
+    }
+    if (air_voice == -1 || !audio_is_playing(air_voice)) {
+        air_voice = audio_play_sound(snd_draught, 1, true, 0);
+        air_gain = 0;
+    }
+    var _level = mode != LK_MODE.Play ? .12 : (cell.clear ? .72 : .25);
+    var _target = _level * sfx_level * .25 * (floor_no == 1 || floor_no == 4 ? 1 : .70);
+    if (air_voice != -1 && air_gain != _target) {
+        air_gain = _target;
+        audio_sound_gain(air_voice, air_gain, 450);
+    }
+}
+
 function lk_music() {
+    lk_furnace_air();
+    mix_recover = max(0, mix_recover - 1);
     if (muted) {
         for (var _i = 0; _i < array_length(music_voices); _i++) {
             var _voice = music_voices[_i];
@@ -162,7 +198,7 @@ function lk_music() {
     var _duck = mode == LK_MODE.Pause || mode == LK_MODE.Boon || mode == LK_MODE.Lantern;
     if (mode == LK_MODE.Play || _duck) {
         if (cell.kind == LK_ROOM.Boss && !cell.clear) {
-            _track = floor_no == 4 ? snd_boss_crown : snd_boss;
+            _track = floor_no == 4 ? snd_boss_crown : (depth_no mod 2 == 0 ? snd_pursuit : snd_boss);
         } else {
             _track = music_tracks[floor_no];
             _layer = music_layers[floor_no];
@@ -170,7 +206,7 @@ function lk_music() {
         }
     }
     var _seconds = clamp(delta_time * .000001, 0, .05);
-    var _volume = _duck ? .35 : .82;
+    var _volume = _duck ? .31 : (mix_recover > 0 ? .50 : .68);
     music_gain += clamp(_volume - music_gain, -_seconds * 1.3, _seconds * 1.3);
     var _step = _seconds / 1.8;
     music_fade_in = min(1, music_fade_in + _step);

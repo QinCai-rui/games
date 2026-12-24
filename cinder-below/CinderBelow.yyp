@@ -565,6 +565,36 @@
         "name": "snd_revive",
         "path": "sounds/snd_revive/snd_revive.yy"
       }
+    },
+    {
+      "id": {
+        "name": "snd_flint",
+        "path": "sounds/snd_flint/snd_flint.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_ratchet",
+        "path": "sounds/snd_ratchet/snd_ratchet.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_breach",
+        "path": "sounds/snd_breach/snd_breach.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_draught",
+        "path": "sounds/snd_draught/snd_draught.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_pursuit",
+        "path": "sounds/snd_pursuit/snd_pursuit.yy"
+      }
     }
   ],
   "resourceType": "GMProject",

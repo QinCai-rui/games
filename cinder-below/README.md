@@ -34,7 +34,7 @@ Drag a window edge or use the desktop maximize button to change the window size.
 
 Pause to set music and effects independently. Tap **0** to silence one channel or select one of the four segments to set its level. The game saves both levels, and **M** toggles all sound without changing them. In a browser, click the game to enable audio.
 
-Each biome has a looping score and a synchronized 32-bar arrangement with changing melodies and percussion that fades in during combat and out when the room clears. Guardians have their own music. Pausing or choosing a reward lowers the music until play resumes.
+Each biome has a looping score and a synchronized 32-bar arrangement with changing melodies and percussion that fades in during combat and out when the room clears. Champions on odd stages through stage 5 have a separate pursuit theme. The other guardians and the final guardian retain their own music. Furnace ambience follows the effects slider and recedes in combat. Pausing or choosing a reward lowers the music until play resumes.
 
 In Main Delve, Arsenal, and Daily, even one point of armor can absorb a whole hit. With combat repair enabled, the first point repairs after five seconds without taking damage. Each additional point takes three seconds. The line in the armor bar shows progress. Armor recovers faster after you clear a room.
 
@@ -42,11 +42,13 @@ When combat repair is enabled, Shrines of Ash on the first two stages offer boon
 
 Weapon pickups and shop stock show damage, energy cost and attack type. **LOW EN: AUTO PISTOL** means the Ember Pistol is filling in until you can afford another shot with your selected weapon. Auto-fire waits between waves and stops on a clear until you release it. You can still aim manually to break crates.
 
-**Relay:** Land a hit with your equipped weapon and swap within two seconds while the reserve slot glows gold. Your first attack is free. Swap to a blade for Parry, which cuts a path, erases nearby shots and refreshes Cinderstep if it catches one. Ranged weapons send a piercing Lance that banks off a wall. Area weapons lay a slowing Snare. Charge weapons trigger on release. Relay takes three seconds to recharge, stacks with Storm Moth's zap and preserves a banked Warm Chamber shot. Swapping back or ending the fight cancels an unused Relay.
+**Relay:** Land a hit with your equipped weapon and swap within two seconds while the reserve slot glows gold. Your first attack is free. A ready Relay carries into the next wave. You can swap during the gap and fire as soon as enemies appear. Swap to a blade for Parry, which cuts a path, erases nearby shots and refreshes Cinderstep if it catches one. Ranged weapons send a piercing Lance that banks off a wall. Area weapons lay a slowing Snare. Charge weapons trigger on release. Relay takes three seconds to recharge, stacks with Storm Moth's zap and preserves a banked Warm Chamber shot. Swapping back or ending the fight cancels an unused Relay.
 
 Break a turquoise jar to slow and damage enemies nearby. Step through it to recover six energy too.
 
 Cinderstep is a short directional dodge, separate from each keeper's skill. Step through incoming shots to steal them, send up to four back toward your aim, regain energy, and shorten the next cooldown. The gold marker above your keeper turns mint during a step. **RETURN xN** by the Step bar counts shots actually sent back.
+
+At each fork, the first path you finish grants a bonus for the run. Win the elite fight for Relay Bolt, which fires an extra bouncing shot on each Relay. Take the side fight or pay for a shortcut for Quick Step, which shortens your dodge cooldown and recharges your skill when you catch a shot. Each bonus has four ranks. Check your ranks on the pause screen. You can still go back for the other room's loot.
 
 Sword doors offer a fast way through an elite fight. Touch three flames, defeat the crowned enemy, or return three shots, as shown in the top bar. Touching a flame refreshes Cinderstep. Complete the objective to scatter survivors and recover 20 energy, or wipe out the pack for its drops.
 
@@ -59,6 +61,8 @@ Shrines and reliquaries offer new rewards and upgrades. Look for a second shrine
 If you have gold to spare, the Tinker sells boons for 45 gold and, from stage 2, relics for 70. Each of these purchases adds 20 gold to both prices at that shop. You can also commission several jobs at one forge. Each previous job there adds 15 gold to the next price.
 
 Gold brackets mean the guardian is bracing against sustained fire. Catch a shot with Cinderstep or fire a Relay attack to break the guard. Mint brackets mark 1.1 seconds of full damage. The break recharges in three seconds.
+
+If you see a gold fan and COUNTER, break the guard before the fan fills or move out of its path. Bait Mossjaw into a pillar to drop its guard during the stagger.
 
 Guardian intros end on their own. Press E or A to skip once the guardian appears. During the fight, the name of an incoming ability appears beneath the guardian's health bar.
 

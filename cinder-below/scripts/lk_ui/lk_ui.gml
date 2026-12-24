@@ -435,6 +435,8 @@ function lk_draw_hud() {
 
 function lk_door_tag(_room) {
     if (lk_backtrack_room(_room)) return "BACK";
+    var _bonus = lk_imprint_hint(_room);
+    if (_bonus != "") return _bonus;
     switch (lk_route_role(_room)) {
         case LK_ROUTE_ROOM.High: return "ELITE";
         case LK_ROUTE_ROOM.Low: return "SIDE";
@@ -621,7 +623,9 @@ function lk_draw_pause() {
         lk_text("FREE SHOT + " + lk_relay_name(player.arms[1 - player.slot]), 55, 203, C_PAPER);
     }
     lk_text("F11 SCREEN   F10 " + (integer_scaling ? "INT" : "FIT"), 55, 219, C_MUTED);
-    lk_text(LK_VERSION, 55, 232, C_MUTED);
+    if (player.wind_rank + player.spark_rank > 0) {
+        lk_text("RELAY BOLT " + string(player.spark_rank) + "  STEP " + string(player.wind_rank), 55, 232, C_MINT);
+    } else lk_text(LK_VERSION, 55, 232, C_MUTED);
     lk_panel(199, 195, 427, 244);
     if (is_undefined(_hover) && player.lantern >= 0) {
         lk_lantern_reminder();

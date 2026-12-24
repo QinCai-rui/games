@@ -100,8 +100,8 @@ function lk_route_door_hint(_dir) {
             var _variant = lk_route_variant();
             var _reward = _variant == 1 ? "FITTED WEAPON" : (_variant == 2 ? "+2 WEAPON" : "WEAPON");
             return "ELITE / " + _reward;
-        case LK_ROUTE_ROOM.Fork: return "SIDE ROUTE";
-        case LK_ROUTE_ROOM.Low: return _target.clear ? "SIDE / CLEARED" : "SIDE ROUTE";
+        case LK_ROUTE_ROOM.Fork: return lk_imprint_hint(_target) == "" ? "SIDE ROUTE" : "FASTER STEP / SKILL ON CATCH";
+        case LK_ROUTE_ROOM.Low: return _target.clear ? "SIDE / CLEARED" : (lk_imprint_hint(_target) == "" ? "SIDE ROUTE" : "FASTER STEP / SKILL ON CATCH");
         case LK_ROUTE_ROOM.Shortcut:
             var _passage = undefined;
             for (var _i = 0; _i < 4; _i++) {
@@ -211,6 +211,7 @@ function lk_route_interact(_action) {
     if (_action.toll >= 0) {
         dungeon[_action.toll].toll_paid = true;
         player.coins -= LK_SHORTCUT_COST;
+        lk_route_imprint(false);
     } else if (_action.variant > 0) {
         if (_action.variant == 1) player.coins -= LK_ARCHIVE_COST;
         _progress.stage = depth_no + 1;
@@ -234,6 +235,8 @@ function lk_route_interact(_action) {
 }
 
 function lk_route_clear_reward() {
+    var _role = lk_route_role(cell);
+    if (_role == LK_ROUTE_ROOM.High || _role == LK_ROUTE_ROOM.Low) lk_route_imprint(_role == LK_ROUTE_ROOM.High);
     var _variant = lk_route_variant();
     if (_variant == 0 || lk_route_role(cell) != LK_ROUTE_ROOM.High) return;
     var _pick = cell.seed mod 5;
@@ -246,4 +249,38 @@ function lk_route_clear_reward() {
         var _pool = [9, 11, 17, 19, 21];
         lk_drop(LK_LOOT.Weapon, 240, 158, _pool[_pick], 2);
     }
+}
+
+// The two paths meet again. Clearing the other side still pays its usual loot.
+function lk_route_imprint(_high) {
+    if (player.imprint_depth == lk_run_depth()) return;
+    if ((_high ? player.spark_rank : player.wind_rank) >= 4) return;
+    player.imprint_depth = lk_run_depth();
+    if (_high) {
+        player.spark_rank = min(4, player.spark_rank + 1);
+        banner = "RELAY BOLT " + string(player.spark_rank);
+    } else {
+        player.wind_rank = min(4, player.wind_rank + 1);
+        banner = "QUICK STEP " + string(player.wind_rank);
+    }
+    banner_time = 110;
+    lk_ring(player.px, player.py, _high ? C_GOLD : C_MINT, 42, 21);
+}
+
+function lk_imprint_hint(_room) {
+    if (player.imprint_depth == lk_run_depth()) return "";
+    switch (lk_route_role(_room)) {
+        case LK_ROUTE_ROOM.High:
+            if (!_room.clear && player.spark_rank < 4) return "ELITE / RELAY BOLT";
+            break;
+        case LK_ROUTE_ROOM.Low:
+        case LK_ROUTE_ROOM.Fork:
+            if (player.wind_rank < 4) return "SIDE / QUICK STEP";
+            break;
+        case LK_ROUTE_ROOM.Shortcut:
+        case LK_ROUTE_ROOM.Toll:
+            if (player.wind_rank < 4) return string(LK_SHORTCUT_COST) + "G / QUICK STEP";
+            break;
+    }
+    return "";
 }

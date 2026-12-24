@@ -157,7 +157,7 @@ Supply caches offer two weapons with different roles. Picking one removes the ot
 | Crossfire | Sets up enemies along the left and right sides of the arena and adds one roaming enemy. If a spawn is blocked or too close to you, it falls back to a random position. |
 | Elite Hunt | Opens with two elites plus regular enemies. On the sword route, one elite is a Bulwark beside a pillar. Glass Needle and Frost Rail shoot through its gold shield. Its aim line locks before it fires a blade-cuttable bolt for 2 damage. Other guns can flank the shield or fire during recoil. Clearing the room guarantees a weapon. |
 | Rupture | Alternates eruptions between two fixed vents. Has two clusters of pillars. |
-| Swarm | Opens with the biome's designated rusher type, with two extra enemies. |
+| Swarm | A ranged enemy covers two groups of rushers. Pink diamonds mark the second group for 35 steps before it emerges. |
 | Shield Line | A Bulwark screens two ranged enemies while two pursuers circle. Flank its shield, attack during its recovery, or use piercing shots, blasts, or melee. |
 | Brood Nest | A stationary Brood Husk can summon up to three reinforcements while its defenders keep you occupied. Destroy it to stop the next spawn. |
 | Twin Seals | Three layouts rotate by stage. Close both seals with Interact or Cinderstep through them for a friendly blast. Defeat all enemies to open the doors. Open seals can summon up to four reinforcements total. |
@@ -182,6 +182,15 @@ Supply caches offer two weapons with different roles. Picking one removes the ot
 | Crate and small breakable prop | Blocks movement and shots until broken. Two points of durability. Each damaging hit removes at least one point, or one per four damage rounded down if greater. |
 
 Fight doors stay locked until you finish the objectives and defeat every enemy. The main route has 34 regular fights in Main Delve, Arsenal, and Daily, or 49 in Iron and Endless, before shortcuts. All routes lead to eight guardians. Stage 4, 6, and 8 shortcuts cost 7 gold each and bypass one fight. Starting at stage 2, optional trials loop back through a reliquary.
+
+The first eligible path completed at each fork grants one rank for the run. Both bonuses cap at four. If one is full you can still earn the other on that depth.
+
+| Path | Bonus |
+| --- | --- |
+| Elite | Relay Bolt adds one piercing shot that bounces once and deals 2 plus 2 damage per rank. It prefers a second nearby enemy. |
+| Side fight or paid shortcut | Quick Step cuts 6 steps per rank off the 96-step dodge cooldown. Catching a shot sets the remaining cooldown to at most 48 minus 3 per rank and restores 18 steps of skill cooldown per rank, once per dodge. |
+
+Reinforcements in Ambush send two flankers and a covering shooter. A ready Relay lasts another 120 steps when the wave ends. You can swap during the break. Swapping into Relay cuts the wait before firing to two steps.
 
 The first Main Delve opens with Ambush. On consecutive return runs, the opening alternates between two pairs: Crossfire or Brood Nest, then Ambush or Shield Line. The side route can hold a one-wave Ambush instead of Swarm. The last regular fight draws a different encounter from the ones on your path.
 
@@ -239,6 +248,8 @@ After stage, contract, cycle, elite, and summon adjustments, halve the base HP a
 ## Guardians and abilities
 
 In Main Delve, Arsenal Run, and Daily Contract, guardians have 132, 192, 203, 237, 259, 304, 315, and 360 HP on stages 1 through 8. Alternate guardians use the HP for their stage. In Iron Trial and Endless Keep, apply contract and cycle scaling to the base HP below, then halve the result and round up. Guardians, the Matron's pods, and the Indexer's panels do not get the 1.5× HP increase. Enemies they summon still do.
+
+On stages 1 through 6, original guardians can counter sustained fire during recovery. A gold fan locks onto your position for 40 steps. Break the guard to interrupt it or sidestep the five shots. Mossjaw also takes full damage for 54 steps after crashing into cover.
 
 All twelve guardians brace under sustained fire. Gold marks beside the guardian show the guard closing. A burst deals more damage after you spend a few seconds dodging or attacking an escort. A Relay attack or Cinderstep catch breaks the guard for 1.1 seconds. This can happen every three seconds. There is no minimum fight time. Quick Hand allows 60 seconds to clear a guardian room on stage 4 or later.
 

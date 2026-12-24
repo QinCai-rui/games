@@ -598,6 +598,10 @@ function lk_draw_enemy(_e, _x, _y) {
             for (var _j = -1; _j <= 1; _j++) lk_diamond(_x + _j * 4, _cy - 3, 2, C_GOLD);
         } else lk_diamond(_elite_x, _y - (_encounter_actor ? 36 : 28), 3, C_GOLD);
     }
+    if (_e.emerge > 24) {
+        lk_diamond(_x, _y, 3 + round(dsin(world_tick * 10)), C_PINK);
+        return;
+    }
     if (_e.emerge > 0) {
         draw_set_alpha(1 - _e.emerge / 26);
         lk_glow(_x, _y, _e.radius + 5, _e.color, .48);
@@ -652,6 +656,17 @@ function lk_draw_enemy(_e, _x, _y) {
             lk_actor(depth_no, _pose, _x + _flinch, _y, _e.facing, 1, _tint, _alpha, true);
         } else {
             lk_draw_alt_guardian(_e, _x, _y, _pose, _tint, _alpha, _flinch);
+        }
+        if (_e.riposte > 0) {
+            for (var _fan = -2; _fan <= 2; _fan++) {
+                var _a = _e.riposte_angle + 14 * _fan;
+                for (var _d = 20; _d < 106 - _e.riposte * 1.5; _d += 9) {
+                    var _dx = _x + lengthdir_x(_d, _a);
+                    var _dy = _y + lengthdir_y(_d, _a);
+                    if (!lk_keep_bounds(_dx, _dy, 2, false)) break;
+                    lk_diamond(_dx, _dy, 1, C_GOLD);
+                }
+            }
         }
         var _braced = 1 - lk_guardian_open_health(_e) / (_e.max_hp * LK_GUARDIAN_OPENING);
         if (_e.breach_until > world_tick) {

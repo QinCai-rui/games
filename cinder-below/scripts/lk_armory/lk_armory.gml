@@ -169,6 +169,11 @@ function lk_attachment_works(_id, _fit) {
 }
 
 function lk_armory_restore() {
+    if (!variable_struct_exists(player, "imprint_depth")) {
+        player.imprint_depth = -1;
+        player.spark_rank = 0;
+        player.wind_rank = 0;
+    }
     if (!variable_struct_exists(player, "attachments")) player.attachments = [0, 0];
     armory_source = undefined;
     armory_generation = [0, 0];
@@ -188,9 +193,10 @@ function lk_armory_restore() {
 }
 
 function lk_relay_combat() {
-    if (cell.clear || wave_wait >= 0) return false;
+    if (cell.clear) return false;
+    if (wave_wait >= 0 && wave > 0) return true;
     for (var _i = 0; _i < array_length(enemies); _i++) {
-        if (enemies[_i].alive && enemies[_i].emerge <= 9) return true;
+        if (enemies[_i].alive) return true;
     }
     return false;
 }
@@ -216,6 +222,14 @@ function lk_relay_fire() {
     relay_ready_at = world_tick + 180;
     lk_breach_guard();
     relay_flash_until = world_tick + 30;
+    // Split the attack toward a second target when possible.
+    if (player.spark_rank > 0) {
+        var _other = lk_lantern_target(player.px, player.py, 220, player.target);
+        var _aim = is_undefined(_other) ? player.aim : point_direction(player.px, player.py, _other.px, _other.py);
+        var _spark = lk_shot(true, player.px, player.py, _aim, 7, 2 + 2 * player.spark_rank, C_GOLD, LK_SHOT.Relay);
+        _spark.bounces = 1;
+        _spark.pierce = 1;
+    }
     // The incoming weapon determines the move. No fittings or on-hit triggers.
     var _group = lk_armory_group(player.arms[player.slot]);
     if (_group == 0) {

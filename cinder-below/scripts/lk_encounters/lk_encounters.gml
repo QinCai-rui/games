@@ -958,6 +958,7 @@ function lk_sanctum_pattern(_e, _phase_two) {
 }
 
 function lk_boss_ability(_e) {
+    if (_e.riposte > 0) return "COUNTER / BREAK OR DODGE";
     if (_e.guardian != LK_GUARDIAN.Original) return lk_guardian_ability(_e);
     if (depth_no == 0 && _e.transition > 0) return "STAGGERED";
     if (_e.transition > 0) return _e.final_phase == 1 ? "FURNACE ANCHORS" : "ANCHOR OVERLOAD";
