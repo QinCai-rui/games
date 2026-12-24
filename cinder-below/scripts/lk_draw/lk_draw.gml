@@ -548,7 +548,7 @@ function lk_draw_regent_forecast(_e, _x, _y, _reflected) {
     var _count = _spears ? 3 : 5;
     var _aim = _reflected ? 180 - _e.angle : _e.angle;
     var _reach = _reflected ? (54 - _e.tell) * 4 : 180;
-    var _color = _reflected ? C_LILAC : C_PINK;
+    var _color = _e.mirror_live ? C_GOLD : (_reflected ? C_LILAC : C_PINK);
     draw_set_alpha(_reflected ? .58 : .62);
     for (var _i = 0; _i < _count; _i++) {
         var _a = _aim + (_i - (_count - 1) / 2) * _gap;
@@ -579,7 +579,7 @@ function lk_draw_alt_guardian(_e, _x, _y, _pose, _tint, _alpha, _flinch) {
         lk_actor_cell(spr_alt_guardians, _column, _pose, _mirror_x, _y, -_e.facing, 1, C_LILAC, _alpha * .42, true);
         if (_e.tell > 0) {
             lk_draw_regent_forecast(_e, _mirror_x, _y - 5, true);
-            if (_e.tell <= 28) lk_draw_regent_forecast(_e, _x, _y - 5, false);
+            if (!_e.mirror_live && _e.tell <= 28) lk_draw_regent_forecast(_e, _x, _y - 5, false);
         }
     }
     lk_actor_cell(spr_alt_guardians, _column, _pose, _x + _flinch, _y, _e.facing, 1, _tint, _alpha, true);
@@ -611,7 +611,17 @@ function lk_draw_enemy(_e, _x, _y) {
     var _tint = _e.hit > 0 ? $A5D7FF : (_e.slow > 0 ? $F7D0AD : c_white);
     var _alpha = 1 - _e.emerge / 30;
     var _boss = _e.kind == LK_ENEMY.Boss;
-    if (_e.tell > 0 && (!_boss || _e.guardian == LK_GUARDIAN.Original
+    if (_boss && lk_blink_pending(_e)) {
+        var _mx = _x + _e.echo_x - _e.px;
+        var _my = _y + _e.echo_y - _e.py;
+        lk_diamond(_mx, _my, 5, C_MINT);
+        for (var _j = 0; _j < 360; _j += 30) {
+            lk_diamond(_mx + lengthdir_x(26, _j), _my + lengthdir_y(26, _j), 1.5, C_MINT);
+        }
+        for (var _r = 30; _r < 110; _r += 9) {
+            lk_diamond(_mx + lengthdir_x(_r, _e.echo_angle), _my + lengthdir_y(_r, _e.echo_angle), 1, C_PINK);
+        }
+    } else if (_e.tell > 0 && (!_boss || _e.guardian == LK_GUARDIAN.Original
         || ((_e.guardian == LK_GUARDIAN.Indexer || _e.guardian == LK_GUARDIAN.Matron) && _e.attack mod 2 == 0))) {
         var _aim = _e.angle;
         var _sniper = _e.kind == LK_ENEMY.Harpoon || (_e.kind == LK_ENEMY.Sentry && !variable_struct_exists(_e, "guardian_owner"))

@@ -138,6 +138,10 @@ function lk_guardian_cleanup(_e) {
 
 function lk_guardian_ability(_e) {
     if (_e.tell <= 0) return "";
+    if (_e.mirror_live) return "GOLD MIRROR FIRES";
+    if (_e.guardian == LK_GUARDIAN.Sluice && _e.enraged && _e.attack mod 2 == 0) return "IN THEN OUT";
+    if (_e.guardian == LK_GUARDIAN.Matron && _e.enraged && _e.attack mod 2 == 1) return "CUT THE PODS";
+    if (_e.guardian == LK_GUARDIAN.Indexer && _e.attack mod 2 == 1 && lk_guardian_ward(_e) > 0) return "BREAK BEAM PANELS";
     switch (_e.guardian) {
         case LK_GUARDIAN.Indexer: return _e.attack mod 2 == 0 ? "INK VOLLEY" : "INDEX BEAM";
         case LK_GUARDIAN.Sluice: return _e.attack mod 2 == 0 ? "OPEN SIDE CHANNELS" : "OPEN CENTRAL CHANNEL";
@@ -167,7 +171,7 @@ function lk_guardian_step(_e, _toward, _range) {
         if (_e.tell > 1) return;
         lk_guardian_strike(_e, _even);
         _e.attack += 1;
-        _e.cool = _e.guardian == LK_GUARDIAN.Sluice ? 118 : 53;
+        _e.cool = _e.guardian == LK_GUARDIAN.Sluice ? (_even && _e.enraged ? 166 : 118) : 53;
         return;
     }
     if (_e.cool > 0) {
@@ -179,12 +183,23 @@ function lk_guardian_step(_e, _toward, _range) {
         return;
     }
     _e.angle = lk_lead(_e, 3.8);
+    _e.enraged = _e.hp < _e.max_hp * .53;
+    _e.mirror_live = _e.guardian == LK_GUARDIAN.Split && !_even && _e.enraged;
     _e.tell = _e.guardian == LK_GUARDIAN.Split ? 54 : 44;
     lk_ring(_e.px, _e.py, _e.color, 27, _e.tell);
     lk_charge_sound(_e);
     switch (_e.guardian) {
         case LK_GUARDIAN.Indexer:
-            if (!_even) lk_guardian_aimed_lane(_e, 7, 42);
+            if (!_even) {
+                if (lk_guardian_ward(_e) == 0) lk_guardian_aimed_lane(_e, 5, 42);
+                for (var _i = 0; _i < array_length(_e.guardian_parts); _i++) {
+                    var _panel = _e.guardian_parts[_i];
+                    if (!_panel.alive) continue;
+                    // Breaking the source cancels even a live beam.
+                    var _aim = point_direction(_panel.px, _panel.py, player.px, player.py);
+                    lk_guardian_aimed_lane(_panel, 8, 42 + 16 * _i, _aim);
+                }
+            }
             break;
         case LK_GUARDIAN.Sluice:
             // The slowest keeper can cross out of a standard channel during its warning.
@@ -200,8 +215,13 @@ function lk_guardian_step(_e, _toward, _range) {
             break;
         case LK_GUARDIAN.Matron:
             if (!_even) {
-                _e.enraged = _e.hp < _e.max_hp * .53;
-                if (_e.enraged) lk_ring(_e.px, _e.py, C_PINK, 48, _e.tell);
+                if (_e.enraged) {
+                    for (var _i = 0; _i < array_length(_e.guardian_parts); _i++) {
+                        var _pod = _e.guardian_parts[_i];
+                        if (!_pod.alive) continue;
+                        lk_lane(_pod.px, _pod.py, _e.px, _e.py, 7, 42, 26, 2, C_MINT, _pod);
+                    }
+                }
                 lk_field(player.px, player.py, 1, 37, 2, 25, C_MINT, true);
                 lk_field(player.px + keeper_dx * 49, player.py + keeper_dy * 49, 1, 43, 2, 20, C_MINT, true);
             }
@@ -209,11 +229,12 @@ function lk_guardian_step(_e, _toward, _range) {
     }
 }
 
-function lk_guardian_aimed_lane(_e, _width, _wait) {
+function lk_guardian_aimed_lane(_e, _width, _wait, _angle = undefined) {
+    if (is_undefined(_angle)) _angle = _e.angle;
     var _x = _e.px;
     var _y = _e.py;
-    var _cos = dcos(_e.angle);
-    var _sin = -dsin(_e.angle);
+    var _cos = dcos(_angle);
+    var _sin = -dsin(_angle);
     var _reach_x = abs(_cos) < .001 ? 999 : ((_cos > 0 ? KEEP_RIGHT : KEEP_LEFT) - _x) / _cos;
     var _reach_y = abs(_sin) < .001 ? 999 : ((_sin > 0 ? KEEP_BOTTOM : KEEP_TOP) - _y) / _sin;
     var _reach = min(_reach_x, _reach_y);
@@ -226,15 +247,27 @@ function lk_guardian_strike(_e, _even) {
             if (_even) lk_enemy_burst(_e, 5 + 2 * lk_guardian_ward(_e), _e.angle, 13, 3.1, C_GOLD);
             break;
         case LK_GUARDIAN.Sluice:
-            lk_enemy_open_ring(_e, 9, _e.angle, 2.45, C_TEAL);
+            if (_even && _e.enraged) {
+                _e.lane_start = world_tick;
+                // Give the keeper time to leave the middle once the sides drain.
+                lk_lane(240, KEEP_TOP, 240, KEEP_BOTTOM, 42, lk_standard_contract() ? 98 : 132, 32, 2, C_GOLD, _e);
+            } else lk_enemy_open_ring(_e, 9, _e.angle, 2.45, C_TEAL);
             break;
         case LK_GUARDIAN.Matron:
             if (_even) lk_enemy_burst(_e, 7, _e.angle, 16, 3, C_MINT, LK_SHOT.Pellet, 2);
-            else if (_e.enraged) lk_enemy_open_ring(_e, 11, _e.angle + 60, 2.4, C_PINK);
+            else if (_e.enraged && lk_guardian_ward(_e) == 0) {
+                _e.breach_until = max(_e.breach_until, world_tick + 60);
+                lk_floater(_e.px, _e.py - 24, "UPROOTED", C_MINT);
+                lk_sound(snd_breach);
+            }
             break;
         case LK_GUARDIAN.Split:
             if (_even) lk_enemy_burst(_e, 3, _e.angle, 11, 4.5, C_LILAC, LK_SHOT.Pierce);
-            else lk_enemy_burst(_e, 5, _e.angle, 18, 3.35, C_LILAC, LK_SHOT.Ricochet);
+            else if (_e.mirror_live) {
+                var _mirror = {px: 480 - _e.px, py: _e.py, radius: _e.radius};
+                lk_enemy_burst(_mirror, 5, 180 - _e.angle, 18, 3.35, C_GOLD, LK_SHOT.Ricochet);
+                lk_sound(snd_glass, .88);
+            } else lk_enemy_burst(_e, 5, _e.angle, 18, 3.35, C_LILAC, LK_SHOT.Ricochet);
             break;
     }
     lk_sound(snd_heavy, .9);

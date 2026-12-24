@@ -166,6 +166,15 @@ function lk_spawn(_kind, _x = -1, _y = -1, _elite = false, _summoned = false, _h
         _e.chip_damage = 0;
         _e.breach_until = 0;
         _e.counter_ready = 0;
+        _e.echo_x = _x;
+        _e.echo_y = _y;
+        _e.echo_angle = 0;
+        _e.mirror_live = false;
+        _e.lane_start = -1000;
+        _e.hammer_wait = 0;
+        _e.twin_seed = false;
+        _e.anchors_cleared = false;
+        _e.enraged_at_lock = false;
         _e.riposte = 0;
         _e.riposte_ready = world_tick + LK_BOSS_INTRO + 150;
         _e.riposte_angle = 0;
@@ -669,6 +678,7 @@ function lk_fire_weapon(_id) {
             if (!_b.friendly && point_distance(player.px, player.py, _b.px, _b.py) < _range
                 && (_circle || abs(angle_difference(point_direction(player.px, player.py, _b.px, _b.py), _direction)) < 82)) {
                 lk_sparks(_b.px, _b.py, C_MINT, 2, 1);
+                lk_cut_seed(_b);
                 array_delete(shots, _i, 1);
                 _cut = true;
             }
@@ -950,7 +960,14 @@ function lk_enemy_open_ring(_e, _count, _opening, _speed, _color, _kind = LK_SHO
 function lk_charge_sound(_enemy) {
     if (_enemy.kind != LK_ENEMY.Boss && world_tick - charge_sound_at < 20) return;
     charge_sound_at = world_tick;
-    lk_sound(snd_charge, _enemy.kind == LK_ENEMY.Boss ? .77 : random_range(.95, 1.19));
+    if (_enemy.kind != LK_ENEMY.Boss) {
+        lk_sound(snd_charge, random_range(.95, 1.19));
+        return;
+    }
+    // Keep a common warning envelope. Its pitch identifies the source.
+    var _pitch = [.68, .89, .60, .78, 1.12, .82, 1.28, .55][depth_no];
+    if (_enemy.guardian != LK_GUARDIAN.Original) _pitch = [1, 1.38, .71, 1.04, .94][_enemy.guardian];
+    lk_sound(snd_charge, _pitch);
 }
 
 // Use an idle recovery window. Never replace a committed move or a phase change.
@@ -965,6 +982,7 @@ function lk_guardian_riposte(_e, _toward, _range) {
         return true;
     }
     if (_e.guardian != LK_GUARDIAN.Original || depth_no >= 6 || _e.cool < 14
+        || world_tick - _e.lane_start < 109
         || _e.tell > 0 || _e.echo > 0 || _e.dash > 0 || _e.transition > 0
         || world_tick < max(_e.riposte_ready, _e.counter_ready) || _range < 66
         || !is_undefined(wall_volley) || (_e.needs_escort && _e.hp <= _e.max_hp * .5)
@@ -978,6 +996,13 @@ function lk_guardian_riposte(_e, _toward, _range) {
 }
 
 function lk_boss_step(_e, _toward, _range) {
+    if (_e.hammer_wait > 0) {
+        _e.hammer_wait--;
+        if (_e.hammer_wait == 0) {
+            lk_lane(player.px, KEEP_TOP, player.px, KEEP_BOTTOM, 36, 54, 15, 2, C_PINK, _e);
+            lk_sound(snd_shield, 1.18);
+        }
+    }
     if (lk_guardian_riposte(_e, _toward, _range)) return;
     if (depth_no >= 5 && _e.transition <= 0) {
         // Staying on the perimeter heats the nearest wall. Cutting inside cools it.
@@ -1057,20 +1082,28 @@ function lk_boss_step(_e, _toward, _range) {
     }
     if (_e.tell > 0) {
         if (_e.tell > 1) return;
-        lk_sanctum_pattern(_e, _phase_two);
+        lk_sanctum_pattern(_e, _e.enraged_at_lock);
         _e.attack += 1;
-        if (_phase_two && (!lk_standard_contract() || (_e.attack - 1) mod 3 == 0)) _e.echo = 21;
-        _e.cool = (_phase_two ? 36 : 53) - floor_no * 4;
+        if (_e.enraged_at_lock && (!lk_standard_contract() || (_e.attack - 1) mod 3 == 0)) _e.echo = 21;
+        _e.cool = max(_e.cool, (_phase_two ? 36 : 53) - floor_no * 4);
         if (depth_no == 1) _e.cool = _phase_two ? 29 : 39;
         shaking = max(shaking, 3);
         lk_sound(snd_heavy, .72 + floor_no * .1);
         return;
     }
     if (_e.cool <= 0) {
+        _e.enraged_at_lock = _phase_two;
+        _e.twin_seed = depth_no == 1 && _phase_two && _e.attack mod 3 == 1;
         _e.tell = _phase_two ? 25 : 36;
+        if (_e.twin_seed) _e.tell = 39;
         lk_charge_sound(_e);
         _e.angle = lk_lead(_e, 3.0);
-        if (depth_no == 1 && _e.attack mod 3 == 1) _e.angle = lk_lock_ahead(_e, lk_enemy_shot_speed(3.4), _e.tell);
+        if (depth_no == 5 && _e.attack mod 3 == 1) {
+            _e.tell = 42;
+            lk_mark_blink(_e, _e.angle + (_e.attack mod 2 == 0 ? 96 : -96), 104);
+            if (_phase_two) lk_field(_e.px, _e.py, 1, 45, 2, 29, C_LILAC, true);
+        }
+        if (depth_no == 1 && _e.attack mod 3 == 1) _e.angle = lk_lock_ahead(_e, lk_enemy_shot_speed(_e.twin_seed ? 2.85 : 3.4), _e.tell);
         lk_ring(_e.px, _e.py, _e.color, 26, _e.tell);
     } else if (_range > 47) {
         lk_enemy_walk(_e, _phase_two ? .95 : .68, _toward + dsin(world_tick * 2) * 43);
@@ -1299,7 +1332,7 @@ function lk_enemy_step(_e) {
         }
     }
     _e.tell = max(0, _e.tell - 1);
-    var _staggered = depth_no == 0 && _e.kind == LK_ENEMY.Boss && _e.transition > 0;
+    var _staggered = (depth_no == 0 || depth_no == 2) && _e.kind == LK_ENEMY.Boss && _e.transition > 0;
     if (!_staggered && _range < _e.radius + 5) {
         var _heavy = _e.dash > 0 || _e.kind == LK_ENEMY.Boss || _e.kind == LK_ENEMY.Bruiser;
         lk_player_hurt(_heavy ? 2 : 1, _e.dash > 0 ? "CHARGE" : "CONTACT");
@@ -1495,6 +1528,19 @@ function lk_update_loot() {
     if (_picked_up && cell.clear) lk_save_checkpoint();
 }
 
+function lk_cut_seed(_seed) {
+    if (_seed.kind != LK_SHOT.ThornSeed || cell.kind != LK_ROOM.Boss) return;
+    for (var _j = 0; _j < array_length(shots); _j++) {
+        var _other = shots[_j];
+        if (_other.kind != LK_SHOT.ThornSeed || _other.friendly || _other.life <= 1 || _other == _seed) continue;
+        _other.life = 1;
+        lk_arc_fx(_seed.px, _seed.py, _other.px, _other.py, C_MINT);
+        lk_floater(player.px, player.py - 20, "VINE CUT", C_MINT);
+        step_wait = 0;
+        lk_sound(snd_bow, .75);
+    }
+}
+
 function lk_cinderstep() {
     lk_tour_record(LK_TOUR.Combat);
     player.moving = true;
@@ -1512,6 +1558,7 @@ function lk_cinderstep() {
     for (var _i = array_length(shots) - 1; _i >= 0; _i--) {
         var _b = shots[_i];
         if (_b.friendly || _b.life <= 1 || point_distance(player.px, player.py, _b.px, _b.py) > 19 + _b.radius) continue;
+        lk_cut_seed(_b);
         array_delete(shots, _i, 1);
         lk_sparks(_b.px, _b.py, C_MINT, 4, 1.6);
         if (step_caught < 4) {

@@ -373,13 +373,13 @@ function lk_draw_hud() {
             var _ability = lk_boss_ability(_boss);
             var _open = _boss.breach_until - world_tick;
             if (_open > 0) {
-                lk_rect(187, 16, 187 + floor(156 * _open / 66), 16, C_MINT);
+                lk_rect(187, 16, 187 + floor(156 * min(1, _open / 66)), 16, C_MINT);
                 if (_ability == "") _ability = "GUARD BROKEN";
             } else if (_ability == "" && world_tick >= _boss.counter_ready && lk_relay_ready()) {
                 _ability = pad >= 0 ? "X + FIRE TO BREAK" : "TAB + FIRE TO BREAK";
             }
             var _anchors = floor_no == 4 && _boss.final_phase == 1 ? lk_crown_anchors() : 0;
-            if (_anchors > 0) lk_text_right(string(_anchors) + " ANCHOR", 446, 19, C_GOLD);
+            if (_anchors > 0) lk_text_right(string(_anchors) + (_anchors == 1 ? " ANCHOR" : " ANCHORS"), 446, 19, C_GOLD);
             if (_ability != "") lk_text_center(_ability, 275, 18, _open > 0 ? C_MINT : C_GOLD);
             break;
         }

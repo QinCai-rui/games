@@ -914,8 +914,13 @@ function lk_sanctum_pattern(_e, _phase_two) {
             if (_attack == 0) {
                 lk_enemy_open_ring(_e, 13, _e.angle + (_e.attack mod 2 == 0 ? 63 : -63), 2.35, C_GOLD);
             } else if (_attack == 1) {
-                lk_enemy_burst(_e, 1, _e.angle, 0, 3.4, C_MINT, LK_SHOT.ThornSeed, 2);
-                lk_enemy_burst(_e, 4, _e.angle, 24, 2.6, C_PINK);
+                if (_e.twin_seed) {
+                    lk_enemy_burst(_e, 2, _e.angle, 29, 2.85, C_MINT, LK_SHOT.ThornSeed, 2);
+                    lk_sound(snd_bow, .86);
+                } else {
+                    lk_enemy_burst(_e, 1, _e.angle, 0, 3.4, C_MINT, LK_SHOT.ThornSeed, 2);
+                    lk_enemy_burst(_e, 4, _e.angle, 24, 2.6, C_PINK);
+                }
             } else {
                 lk_bomb_trail(_e.angle + 90, 3, 18, C_MINT, 28);
             }
@@ -924,7 +929,17 @@ function lk_sanctum_pattern(_e, _phase_two) {
             if (_attack == 0) {
                 lk_enemy_open_ring(_e, 15, _e.angle + 20, 2.12, C_PINK);
             } else if (_attack == 1) {
-                lk_bomb_trail(_e.angle, 4, 17, C_GOLD);
+                if (_phase_two) {
+                    for (var _side = -1; _side <= 1; _side += 2) {
+                        var _x = 240 + _side * 89;
+                        lk_lane(_x, KEEP_TOP, _x, KEEP_BOTTOM, 46, 40, 16, 2, C_GOLD, _e);
+                    }
+                    // The second hammer tracks the keeper until the first impact, then locks.
+                    _e.hammer_wait = 40;
+                    lk_sound(snd_shield, .72);
+                    _e.lane_start = world_tick;
+                    _e.cool = 120;
+                } else lk_bomb_trail(_e.angle, 4, 17, C_GOLD);
             } else {
                 lk_enemy_burst(_e, 9, _e.angle, 7, 3.45, C_PINK);
                 lk_enemy_burst(_e, 9, _e.angle + 180, 14, 2.46, C_GOLD, LK_SHOT.Blast);
@@ -934,23 +949,12 @@ function lk_sanctum_pattern(_e, _phase_two) {
             if (_attack == 0) {
                 lk_enemy_open_ring(_e, 15, _e.angle - 20, 1.95, C_LILAC);
             } else if (_attack == 1) {
-                var _old_x = _e.px;
-                var _old_y = _e.py;
-                var _a = point_direction(_px, _py, _e.px, _e.py) + (_e.attack mod 2 == 0 ? 96 : -96);
-                var _x = clamp(_px + lengthdir_x(91, _a), KEEP_LEFT + 24, KEEP_RIGHT - 24);
-                var _y = clamp(_py + lengthdir_y(91, _a), KEEP_TOP + 23, KEEP_BOTTOM - 23);
-                if (is_undefined(lk_prop_at(_x, _y, _e.radius))
-                    && point_distance(_x, _y, player.px, player.py) > 48) {
-                    _e.px = _x;
-                    _e.py = _y;
-                }
-                lk_arc_fx(_old_x, _old_y, _e.px, _e.py, C_LILAC);
-                lk_enemy_burst(_e, 7, lk_lead(_e, 3.6), 12, 3.52, C_BLUE);
+                lk_blink_strike(_e, 7, C_BLUE);
             } else {
                 lk_enemy_burst(_e, 8, _e.angle, 45, 2.11, C_LILAC, LK_SHOT.Ricochet);
                 lk_field(_px, _py, 1, 31, 2, 34, C_LILAC, true);
             }
-            if (_phase_two && (_attack == 1 || !lk_standard_contract())) {
+            if (_phase_two && _attack != 1 && !lk_standard_contract()) {
                 lk_enemy_burst(_e, 5, _e.angle, 16, 3.7, C_PINK, LK_SHOT.Blast);
             }
             break;
@@ -959,10 +963,24 @@ function lk_sanctum_pattern(_e, _phase_two) {
 
 function lk_boss_ability(_e) {
     if (_e.riposte > 0) return "COUNTER / BREAK OR DODGE";
+    // Keep the second warning visible while the first lanes drain.
+    var _elapsed = world_tick - _e.lane_start;
+    if (_e.guardian == LK_GUARDIAN.Sluice) {
+        var _drain = lk_standard_contract() ? 60 : 94;
+        if (_elapsed <= _drain) return "HOLD CENTRE";
+        if (_elapsed < _drain + 38) return "LEAVE CENTRE";
+    }
     if (_e.guardian != LK_GUARDIAN.Original) return lk_guardian_ability(_e);
-    if (depth_no == 0 && _e.transition > 0) return "STAGGERED";
+    if (depth_no == 3 && _elapsed < 94) return _elapsed < 40 ? "SIDES FIRST" : "DODGE THE HAMMER";
+    if (floor_no == 4 && _e.transition > 0 && _e.final_phase == 2 && _e.anchors_cleared) return "ANCHORS BROKEN";
+    if (floor_no != 4 && _e.transition > 0) return "STAGGERED";
     if (_e.transition > 0) return _e.final_phase == 1 ? "FURNACE ANCHORS" : "ANCHOR OVERLOAD";
     if (_e.tell <= 0) return "";
+    if (_e.twin_seed) return "TWIN SEEDS / CUT ONE";
+    if (depth_no == 2 && _e.attack mod 3 == 1) return lk_ram_shell(_e) ? "SHELL / BREAK OR HOLD" : "MISFIRE";
+    if (depth_no == 3 && _e.attack mod 3 == 1 && _e.enraged_at_lock) return "DOUBLE HAMMER";
+    if (lk_blink_pending(_e)) return "STAND ON THE MARK";
+    if (depth_no == 6 && _e.attack mod 4 == 0 && _e.enraged) return "ELECTRIC WAKE";
     if (floor_no == 4) {
         return ["GOLDEN RUPTURE", "CINDER HALO", "ROYAL VOLLEY", "CROWN PRISM", "SOVEREIGN CHARGE"]
             [_e.attack mod (3 + _e.final_phase)];
@@ -1022,7 +1040,9 @@ function lk_crown_attack(_e) {
     var _phase = _e.hp > floor(_e.max_hp * .69) ? 0 : (_e.hp > floor(_e.max_hp * .34) ? 1 : 2);
     if (_phase != _e.final_phase) {
         _e.final_phase = _phase;
-        _e.attack = 0;
+        crown_score = _phase;
+        // Lead with each phase's signature move.
+        _e.attack = _phase == 1 ? 3 : 4;
         _e.dash = 0;
         _e.echo = 0;
         _e.tell = 0;
@@ -1038,6 +1058,8 @@ function lk_crown_attack(_e) {
             lk_spawn(LK_ENEMY.FurnaceAnchor, 92, 141, false, true);
             lk_spawn(LK_ENEMY.FurnaceAnchor, 388, 145, false, true);
         } else {
+            var _overload = lk_crown_anchors() > 0;
+            _e.anchors_cleared = !_overload;
             for (var _i = 0; _i < array_length(enemies); _i++) {
                 var _anchor = enemies[_i];
                 if (_anchor.kind != LK_ENEMY.FurnaceAnchor || !_anchor.alive) continue;
@@ -1047,7 +1069,12 @@ function lk_crown_attack(_e) {
                 lk_lane(_anchor.px, _anchor.py, _end_x, _end_y, 11, 45, 36, 2, C_PINK);
                 lk_sparks(_anchor.px, _anchor.py - 7, C_GOLD, 20, 2);
             }
-            lk_spawn(LK_ENEMY.Prism, 392, 93);
+            if (_overload) lk_spawn(LK_ENEMY.Prism, 392, 93);
+            else {
+                banner = "ANCHORS BROKEN / GUARD DOWN";
+                _e.breach_until = world_tick + _e.transition + 50;
+                lk_sound(snd_breach);
+            }
         }
         return;
     }
@@ -1058,7 +1085,7 @@ function lk_crown_attack(_e) {
             lk_enemy_burst(_e, 2, _e.angle + 90, 180, 2.29, C_GOLD);
             lk_sparks(_e.px, _e.py, C_PINK, 6, 1.9);
         }
-        if (_e.dash == 0) lk_enemy_burst(_e, 11, _e.angle, 360 / 11, 2.63, C_PINK);
+        if (_e.dash == 0) lk_enemy_open_ring(_e, 11, _e.angle + 180, 2.63, C_PINK);
         return;
     }
     if (_e.echo > 0) {

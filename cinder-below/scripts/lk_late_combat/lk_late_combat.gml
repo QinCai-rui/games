@@ -19,7 +19,10 @@ function lk_late_guardian(_e, _toward, _range) {
             lk_sparks(_e.px, _e.py - 9, _e.color, 5, 2);
         }
         if (_e.dash == 0) {
-            lk_field(_e.px, _e.py, 1, 24, 2, 29, C_PINK, true);
+            if (_e.enraged) {
+                lk_lane(_e.echo_x, _e.echo_y, _e.px, _e.py, 13, 36, 38, 2, C_BLUE, _e);
+                lk_sound(snd_glass, 1.14);
+            } else lk_field(_e.px, _e.py, 1, 24, 2, 29, C_PINK, true);
             lk_ring(_e.px, _e.py, _e.color, 30, 15);
         }
         return;
@@ -36,6 +39,8 @@ function lk_late_guardian(_e, _toward, _range) {
         if (_e.tell != 1) return;
         var _attack = _e.attack mod 4;
         if (_attack == 0 && _depth == 0) {
+            _e.echo_x = _e.px;
+            _e.echo_y = _e.py;
             _e.dash = 26;
             lk_sound(snd_dash, .79);
         } else if (_attack == 1 || _attack == 0 && _depth == 1) {
@@ -49,7 +54,7 @@ function lk_late_guardian(_e, _toward, _range) {
             _e.echo = _e.enraged ? 15 : 24;
         }
         _e.attack += 1;
-        _e.cool = _e.enraged ? 37 : 55;
+        _e.cool = _attack == 0 && _e.enraged ? 76 : (_e.enraged ? 37 : 55);
         shaking = max(shaking, 5);
         lk_sound(snd_heavy, .75 + _depth * .09);
         return;

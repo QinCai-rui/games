@@ -288,6 +288,45 @@ function lk_ram_shell(_e) {
         && world_tick >= _e.breach_until;
 }
 
+function lk_blink_pending(_e) {
+    return _e.tell > 0 && _e.guardian == LK_GUARDIAN.Original
+        && ((depth_no == 4 && _e.attack mod 3 == 0) || (depth_no == 5 && _e.attack mod 3 == 1));
+}
+
+// Teleports show the landing and lock the volley before the player evades.
+function lk_mark_blink(_e, _angle, _radius) {
+    _e.echo_x = _e.px;
+    _e.echo_y = _e.py;
+    for (var _i = 0; _i < 5; _i++) {
+        var _a = _angle + [0, 45, -45, 90, -90][_i];
+        var _x = clamp(player.px + lengthdir_x(_radius, _a), KEEP_LEFT + 24, KEEP_RIGHT - 24);
+        var _y = clamp(player.py + lengthdir_y(_radius, _a), KEEP_TOP + 24, KEEP_BOTTOM - 24);
+        if (!is_undefined(lk_prop_at(_x, _y, _e.radius)) || point_distance(_x, _y, player.px, player.py) < 60) continue;
+        _e.echo_x = _x;
+        _e.echo_y = _y;
+        break;
+    }
+    _e.echo_angle = point_direction(_e.echo_x, _e.echo_y, player.px, player.py);
+    lk_ring(_e.echo_x, _e.echo_y, C_LILAC, 24, _e.tell);
+}
+
+function lk_blink_strike(_e, _count, _color) {
+    // Occupying the mark prevents the jump. Don't materialise on the keeper.
+    if (point_distance(_e.echo_x, _e.echo_y, player.px, player.py) < 27) {
+        _e.breach_until = max(_e.breach_until, world_tick + 54);
+        lk_floater(_e.px, _e.py - 22, "BLINK DENIED", C_MINT);
+        lk_sound(snd_breach);
+        return;
+    }
+    var _origin = {px: _e.px, py: _e.py, radius: _e.radius};
+    lk_arc_fx(_e.px, _e.py, _e.echo_x, _e.echo_y, C_LILAC);
+    _e.px = _e.echo_x;
+    _e.py = _e.echo_y;
+    lk_enemy_burst(_e, _count, _e.echo_angle, 12, 3.52, _color);
+    if (depth_no == 4 && _e.enraged) lk_enemy_burst(_origin, 3, _e.angle, 21, 2.3, C_PINK);
+    lk_sound(snd_zap, .78);
+}
+
 function lk_champion_step(_e, _toward, _range) {
     var _enraged = _e.enraged;
     if (_e.transition > 0) { _e.transition -= 1; return; }
@@ -340,11 +379,14 @@ function lk_champion_step(_e, _toward, _range) {
                     var _heading = _speed > .1 ? point_direction(0, 0, keeper_dx, keeper_dy) : _e.angle;
                     lk_bomb_trail(_heading + 90, 3, 16, C_TEAL, 32, min(28, 52 / max(.1, _speed)));
                 } else {
-                    // Leave gaps between the marked eruptions so players can step through.
-                    for (var _i = 0; _i < 6; _i++) {
-                        var _a = _e.angle + _i * 60;
-                        lk_field(_e.px + lengthdir_x(50, _a), _e.py + lengthdir_y(50, _a),
-                            1, 36, 2, 15, C_MINT, true);
+                    // Both waves leave the same escape corridor along the locked aim.
+                    for (var _wave = 0; _wave < 2; _wave++) {
+                        var _reach = 50 + 39 * _wave;
+                        for (var _i = 1; _i < 6; _i++) {
+                            var _a = _e.angle + _i * 60;
+                            lk_field(_e.px + lengthdir_x(_reach, _a), _e.py + lengthdir_y(_reach, _a),
+                                1, 28 + 31 * _wave, 2, 16 + _wave * 4, _wave == 0 ? C_MINT : C_TEAL, true);
+                        }
                     }
                 }
                 break;
@@ -352,6 +394,13 @@ function lk_champion_step(_e, _toward, _range) {
                 if (_move == 0) {
                     lk_bomb_trail(_e.angle + 90, 4, 17, C_GOLD);
                 } else if (_move == 1) {
+                    if (world_tick < _e.breach_until) {
+                        _e.shell_hits = 0;
+                        _e.transition = 36;
+                        lk_floater(_e.px, _e.py - 22, "MISFIRE", C_MINT);
+                        lk_sound(snd_ratchet, .64);
+                        break;
+                    }
                     // Hits on the closed shell load extra shrapnel. Keep the same escape gap.
                     var _count = 12 + _e.shell_hits * 2;
                     lk_enemy_burst(_e, _count, _e.angle + 180, (360 * 11 / 14) / (_count - 1), 2.28, C_PINK, LK_SHOT.Blast);
@@ -364,19 +413,7 @@ function lk_champion_step(_e, _toward, _range) {
                 break;
             case 2:
                 if (_move == 0) {
-                    var _old_x = _e.px;
-                    var _old_y = _e.py;
-                    var _a = point_direction(_e.px, _e.py, player.px, player.py);
-                    var _x = clamp(player.px + lengthdir_x(78, _a), KEEP_LEFT + 24, KEEP_RIGHT - 24);
-                    var _y = clamp(player.py + lengthdir_y(78, _a), KEEP_TOP + 23, KEEP_BOTTOM - 23);
-                    if (is_undefined(lk_prop_at(_x, _y, _e.radius)) && point_distance(_x, _y, player.px, player.py) > 46) {
-                        _e.px = _x;
-                        _e.py = _y;
-                    }
-                    lk_arc_fx(_old_x, _old_y, _e.px, _e.py, C_LILAC);
-                    lk_ring(_e.px, _e.py, C_LILAC, 29, 18);
-                    lk_enemy_burst(_e, 5, lk_lead(_e, 3.7), 12, 3.65, C_LILAC);
-                    lk_sound(snd_zap, .78);
+                    lk_blink_strike(_e, 5, C_LILAC);
                 } else if (_move == 1) {
                     lk_enemy_burst(_e, 9, _e.angle + 18, 40, 2.42, C_LILAC, LK_SHOT.Ricochet);
                 } else {
@@ -397,6 +434,11 @@ function lk_champion_step(_e, _toward, _range) {
         _e.enraged = _e.hp <= _e.max_hp * .51;
         _e.angle = lk_lead(_e, 3.1);
         _e.tell = _e.enraged ? 22 : 29;
+        if (depth_no == 2 && _e.attack mod 3 == 1) _e.tell = 42;
+        if (depth_no == 4 && _e.attack mod 3 == 0) {
+            _e.tell = 38;
+            lk_mark_blink(_e, _toward, 84);
+        }
         if (depth_no == 0) {
             var _move = _e.attack mod lk_boss_rotation(_e);
             if (_move == 0) _e.angle = lk_lock_ahead(_e, lk_enemy_pace(_e, LK_CHARGE_SPEED), _e.tell);

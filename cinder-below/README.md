@@ -34,7 +34,7 @@ Drag a window edge or use the desktop maximize button to change the window size.
 
 Pause to set music and effects independently. Tap **0** to silence one channel or select one of the four segments to set its level. The game saves both levels, and **M** toggles all sound without changing them. In a browser, click the game to enable audio.
 
-Each biome has a looping score and a synchronized 32-bar arrangement with changing melodies and percussion that fades in during combat and out when the room clears. Mossjaw and The Bell Forge each have a dedicated score. Furnace ambience follows the effects slider and recedes in combat. Pausing or choosing a reward lowers the music until play resumes.
+Each biome has a looping score and a synchronized 32-bar arrangement with changing melodies and percussion that fades in during combat and out when the room clears. Each of the 12 guardians has its own score. Furnace ambience follows the effects slider and recedes in combat. Pausing or choosing a reward lowers the music until play resumes.
 
 In Main Delve, Arsenal, and Daily, even one point of armor can absorb a whole hit. With combat repair enabled, the first point repairs after five seconds without taking damage. Each additional point takes three seconds. The line in the armor bar shows progress. Armor recovers faster after you clear a room.
 
@@ -72,11 +72,15 @@ In Gauntlets, wall volleys alternate with bombs. Watch the side walls in the fir
 
 Mossjaw's root traps mark a line across your path. Change direction after the circles appear. Bait a charge into a pillar to stagger Mossjaw. At half health, watch for a volley from the wall roots and a Spitter alongside the Skulk.
 
+When the Rootbound fires twin seeds, cut one with a blade or catch it with Cinderstep to stop both and recharge your dodge. When the Tin Ram closes its shell, stop shooting or break its guard to cancel the blast.
+
+Stand inside the mint circle to stop Veil Harrow or the Pale Regent from teleporting. When the Split Regent's double projects gold lines, the double fires.
+
 Flank the Bulwark in Shield Line, destroy the nest before it summons more enemies in Brood Nest, and close both seals before leaving Twin Seals. Later rooms introduce Bellkeepers that rally nearby enemies, Cauterisers that set the floor on fire, and Threadbinders that link allies with a damaging beam.
 
 Use Interact near a seal or Cinderstep through it to blast nearby enemies. In the last three guardian fights, watch for a pink warning along the wall if you stick to the edges. Cut toward the center before it ignites.
 
-Destroy the Crown of Cinders' Furnace Anchors to remove its damage resistance. Each one blocks 36% of incoming damage before rounding. Anchors left alive at the last phase overload before disappearing.
+Destroy the Crown of Cinders' Furnace Anchors to remove its damage resistance. Each one blocks 36% of incoming damage before rounding. Break both before the final phase to prevent the overload and the Prism summon. You also get a window to deal full damage.
 
 In cleared rooms, door labels match the minimap colors. **FIGHT** marks a new fight and **BACK** leads to a cleared one. Approach a marked route to see details such as the reward or shortcut price.
 
@@ -143,7 +147,7 @@ Set the base release number in `LK_VERSION`. Keep the `+dev` suffix in source. T
 
 The menu rotates through "The Last Hearth", "Rooms We Left Behind", "When the Furnace Sleeps" and "Keep the Light". Launching the game or leaving a run advances the rotation. Opening the Journal or choosing a keeper keeps the current song playing.
 
-Mossjaw and The Bell Forge have their own tracks. Stages 3 and 5 use "Pursuit". The Crown retains its final battle score. Other guardians use the shared battle theme. The new tracks, furnace ambience and combat and menu samples use original Sound recordings edited for the game. The WAV files in `sounds/` are the release assets.
+The Crown opens with its original theme. The music changes when the anchors appear and again when the Crown shatters. The new tracks, furnace ambience and combat and menu samples use original Sound recordings edited for the game. The WAV files in `sounds/` are the release assets.
 
 ## Render the legacy soundtrack
 

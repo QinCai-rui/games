@@ -637,6 +637,72 @@
         "name": "snd_last_hearth",
         "path": "sounds/snd_last_hearth/snd_last_hearth.yy"
       }
+    },
+    {
+      "id": {
+        "name": "snd_rootbound",
+        "path": "sounds/snd_rootbound/snd_rootbound.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_ram",
+        "path": "sounds/snd_ram/snd_ram.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_harrow",
+        "path": "sounds/snd_harrow/snd_harrow.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_regent",
+        "path": "sounds/snd_regent/snd_regent.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_eel",
+        "path": "sounds/snd_eel/snd_eel.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_matron",
+        "path": "sounds/snd_matron/snd_matron.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_indexer",
+        "path": "sounds/snd_indexer/snd_indexer.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_split",
+        "path": "sounds/snd_split/snd_split.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_sluice",
+        "path": "sounds/snd_sluice/snd_sluice.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_anchors",
+        "path": "sounds/snd_anchors/snd_anchors.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_overload",
+        "path": "sounds/snd_overload/snd_overload.yy"
+      }
     }
   ],
   "resourceType": "GMProject",

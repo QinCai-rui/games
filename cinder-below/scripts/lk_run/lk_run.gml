@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.18.1+dev"
+#macro LK_VERSION "1.19.0+dev"
 
 function lk_input() {
     pad = -1;
@@ -128,7 +128,7 @@ function lk_sound(_sound, _pitch = 1) {
     if (_sound == snd_fire) {
         shot_voice = (shot_voice + 1) mod 3;
         if (shot_voice == 1) _sound = snd_flint;
-        _gain *= .56;
+        _gain *= .46;
     } else if (_sound == snd_ratchet) {
         _gain *= .74;
     } else if (_sound == snd_charge || _sound == snd_gate) {
@@ -138,7 +138,13 @@ function lk_sound(_sound, _pitch = 1) {
     } else if (_sound == snd_blade) {
         _gain *= .50;
     } else if (_sound == snd_heavy || _sound == snd_blast) {
+        if (tick - sfx_heavy_at < 3) return;
+        sfx_heavy_at = tick;
         _gain *= .58;
+    } else if (_sound == snd_zap) {
+        if (tick - sfx_zap_at < 3) return;
+        sfx_zap_at = tick;
+        _gain *= .72;
     } else if (_sound == snd_hit) {
         if (tick - sfx_hit_at < 3) return;
         sfx_hit_at = tick;
@@ -179,12 +185,16 @@ function lk_furnace_air() {
 }
 
 function lk_guardian_music() {
-    if (floor_no == 4) return snd_boss_crown;
-    if (lk_guardian_id(cell) == LK_GUARDIAN.Original) {
-        if (depth_no == 0) return snd_mossjaw;
-        if (depth_no == 3) return snd_bell_forge;
+    switch (lk_guardian_id(cell)) {
+        case LK_GUARDIAN.Indexer: return snd_indexer;
+        case LK_GUARDIAN.Matron: return snd_matron;
+        case LK_GUARDIAN.Split: return snd_split;
+        case LK_GUARDIAN.Sluice: return snd_sluice;
     }
-    return (depth_no == 2 || depth_no == 4) ? snd_pursuit : snd_boss;
+    if (floor_no == 4) {
+        return [snd_boss_crown, snd_anchors, snd_overload][crown_score];
+    }
+    return [snd_mossjaw, snd_rootbound, snd_ram, snd_bell_forge, snd_harrow, snd_regent, snd_eel][depth_no];
 }
 
 function lk_music() {
@@ -215,8 +225,10 @@ function lk_music() {
     var _track = title_tracks[title_index];
     var _layer = -1;
     var _combat = false;
+    var _guardian = false;
     if (_playing) {
-        if (cell.kind == LK_ROOM.Boss && !cell.clear) {
+        _guardian = cell.kind == LK_ROOM.Boss && !cell.clear;
+        if (_guardian) {
             _track = lk_guardian_music();
         } else {
             _track = music_tracks[floor_no];
@@ -225,9 +237,9 @@ function lk_music() {
         }
     }
     var _seconds = clamp(delta_time * .000001, 0, .05);
-    var _volume = _duck ? .31 : (mix_recover > 0 ? .50 : .68);
+    var _volume = _duck ? .31 : (mix_recover > 0 ? .50 : (_guardian ? .81 : .68));
     music_gain += clamp(_volume - music_gain, -_seconds * 1.3, _seconds * 1.3);
-    var _step = _seconds / 1.8;
+    var _step = _seconds / (_track == snd_anchors || _track == snd_overload ? .65 : 1.8);
     music_fade_in = min(1, music_fade_in + _step);
     var _power = 0;
     var _found = false;
@@ -623,6 +635,7 @@ function lk_enter_room(_index, _entry) {
     boss_intro = 0;
     guardian_started_at = world_tick;
     guardian_hits = 0;
+    crown_score = 0;
     if (!cell.clear) {
         auto_fire_blocked = false;
         if (cell.kind == LK_ROOM.Boss) {
