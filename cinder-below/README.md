@@ -139,7 +139,13 @@ To configure the workflow, add these values under **Settings > Secrets and varia
 
 Set the base release number in `LK_VERSION`. Keep the `+dev` suffix in source. The workflow builds the pushed commit and stamps the game and pages with the same `major.minor.patch+commit` label. To build locally from a commit, run `python3 tools/build_web.py --help` for the required GameMaker paths. The script puts the finished website in the generated `site` directory.
 
-## Render the soundtrack
+## Audio sources
+
+The title theme, "Keep the Light", plays in the menus. "Pursuit" plays during guardian fights on stages 1, 3 and 5. Both tracks, the furnace ambience and the new combat and menu samples use original Sound recordings edited for the game. The WAV files in `sounds/` are the release assets.
+
+## Render the legacy soundtrack
+
+The renderer produces the previous title theme. Keep its output separate from the release assets.
 
 Install `uv` and FFmpeg, then run this from the game directory to render a separate copy of the music:
 

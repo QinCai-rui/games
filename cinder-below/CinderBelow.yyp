@@ -595,6 +595,18 @@
         "name": "snd_pursuit",
         "path": "sounds/snd_pursuit/snd_pursuit.yy"
       }
+    },
+    {
+      "id": {
+        "name": "snd_bow",
+        "path": "sounds/snd_bow/snd_bow.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_glass",
+        "path": "sounds/snd_glass/snd_glass.yy"
+      }
     }
   ],
   "resourceType": "GMProject",

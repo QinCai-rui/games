@@ -238,6 +238,17 @@ function lk_weapon_details(_id, _temper = 0, _in_run = false, _fit = LK_FIT.None
 
 function lk_sfx_for_weapon(_id, _heavy) {
     switch (_id) {
+        case 2: // Thorn Carbine
+        case 9: // Prism Repeater
+        case 17: // Glass Needle
+        case LK_ARM.Nail:
+            return snd_bow;
+        case 3: // Hex Lantern
+        case 15: // Starshard
+        case 23: // Wraith Lance
+        case LK_ARM.Split:
+        case LK_ARM.Lens:
+            return snd_glass;
         case 12: return snd_disc;
         case 14: return snd_poison;
         case 16: return snd_mortar;
