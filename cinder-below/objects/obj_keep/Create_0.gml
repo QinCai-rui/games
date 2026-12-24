@@ -94,6 +94,11 @@ total_kills = 0;
 best_floor = 0;
 wins = 0;
 ini_open("lantern_keep.ini");
+// The next launch picks up the rotation without consuming the run's random seed.
+title_tracks = [snd_last_hearth, snd_rooms, snd_furnace_sleep, snd_title];
+title_index = clamp(round(ini_read_real("settings", "next_title", 0)), 0, array_length(title_tracks) - 1);
+ini_write_real("settings", "next_title", (title_index + 1) mod array_length(title_tracks));
+title_in_run = false;
 best_floor = ini_read_real("runs", "best_depth", 0);
 wins = ini_read_real("runs", "expanded_wins", 0);
 muted = ini_read_real("settings", "muted", 0) != 0;

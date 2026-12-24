@@ -31,7 +31,7 @@ enum LK_FIGHT {
 #macro KEEP_BOTTOM 227
 #macro KEEP_MID_Y 143
 #macro LK_BOSS_INTRO 90
-#macro LK_VERSION "1.18.0+dev"
+#macro LK_VERSION "1.18.1+dev"
 
 function lk_input() {
     pad = -1;
@@ -178,7 +178,27 @@ function lk_furnace_air() {
     }
 }
 
+function lk_guardian_music() {
+    if (floor_no == 4) return snd_boss_crown;
+    if (lk_guardian_id(cell) == LK_GUARDIAN.Original) {
+        if (depth_no == 0) return snd_mossjaw;
+        if (depth_no == 3) return snd_bell_forge;
+    }
+    return (depth_no == 2 || depth_no == 4) ? snd_pursuit : snd_boss;
+}
+
 function lk_music() {
+    // Pause and reward overlays stay in the run. Journal and keeper selection
+    // stay on the current title track, even when the player backs out.
+    var _duck = mode == LK_MODE.Pause || mode == LK_MODE.Boon || mode == LK_MODE.Lantern;
+    var _playing = mode == LK_MODE.Play || _duck;
+    if (title_in_run && !_playing) {
+        title_index = (title_index + 1) mod array_length(title_tracks);
+        ini_open("lantern_keep.ini");
+        ini_write_real("settings", "next_title", (title_index + 1) mod array_length(title_tracks));
+        ini_close();
+    }
+    title_in_run = _playing;
     lk_furnace_air();
     mix_recover = max(0, mix_recover - 1);
     if (muted) {
@@ -192,13 +212,12 @@ function lk_music() {
         return;
     }
 
-    var _track = snd_title;
+    var _track = title_tracks[title_index];
     var _layer = -1;
     var _combat = false;
-    var _duck = mode == LK_MODE.Pause || mode == LK_MODE.Boon || mode == LK_MODE.Lantern;
-    if (mode == LK_MODE.Play || _duck) {
+    if (_playing) {
         if (cell.kind == LK_ROOM.Boss && !cell.clear) {
-            _track = floor_no == 4 ? snd_boss_crown : (depth_no mod 2 == 0 ? snd_pursuit : snd_boss);
+            _track = lk_guardian_music();
         } else {
             _track = music_tracks[floor_no];
             _layer = music_layers[floor_no];

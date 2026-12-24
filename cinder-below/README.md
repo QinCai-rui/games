@@ -34,7 +34,7 @@ Drag a window edge or use the desktop maximize button to change the window size.
 
 Pause to set music and effects independently. Tap **0** to silence one channel or select one of the four segments to set its level. The game saves both levels, and **M** toggles all sound without changing them. In a browser, click the game to enable audio.
 
-Each biome has a looping score and a synchronized 32-bar arrangement with changing melodies and percussion that fades in during combat and out when the room clears. Champions on odd stages through stage 5 have a separate pursuit theme. The other guardians and the final guardian retain their own music. Furnace ambience follows the effects slider and recedes in combat. Pausing or choosing a reward lowers the music until play resumes.
+Each biome has a looping score and a synchronized 32-bar arrangement with changing melodies and percussion that fades in during combat and out when the room clears. Mossjaw and The Bell Forge each have a dedicated score. Furnace ambience follows the effects slider and recedes in combat. Pausing or choosing a reward lowers the music until play resumes.
 
 In Main Delve, Arsenal, and Daily, even one point of armor can absorb a whole hit. With combat repair enabled, the first point repairs after five seconds without taking damage. Each additional point takes three seconds. The line in the armor bar shows progress. Armor recovers faster after you clear a room.
 
@@ -141,7 +141,9 @@ Set the base release number in `LK_VERSION`. Keep the `+dev` suffix in source. T
 
 ## Audio sources
 
-The title theme, "Keep the Light", plays in the menus. "Pursuit" plays during guardian fights on stages 1, 3 and 5. Both tracks, the furnace ambience and the new combat and menu samples use original Sound recordings edited for the game. The WAV files in `sounds/` are the release assets.
+The menu rotates through "The Last Hearth", "Rooms We Left Behind", "When the Furnace Sleeps" and "Keep the Light". Launching the game or leaving a run advances the rotation. Opening the Journal or choosing a keeper keeps the current song playing.
+
+Mossjaw and The Bell Forge have their own tracks. Stages 3 and 5 use "Pursuit". The Crown retains its final battle score. Other guardians use the shared battle theme. The new tracks, furnace ambience and combat and menu samples use original Sound recordings edited for the game. The WAV files in `sounds/` are the release assets.
 
 ## Render the legacy soundtrack
 

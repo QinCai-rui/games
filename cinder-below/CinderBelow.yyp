@@ -607,6 +607,36 @@
         "name": "snd_glass",
         "path": "sounds/snd_glass/snd_glass.yy"
       }
+    },
+    {
+      "id": {
+        "name": "snd_mossjaw",
+        "path": "sounds/snd_mossjaw/snd_mossjaw.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_bell_forge",
+        "path": "sounds/snd_bell_forge/snd_bell_forge.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_rooms",
+        "path": "sounds/snd_rooms/snd_rooms.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_furnace_sleep",
+        "path": "sounds/snd_furnace_sleep/snd_furnace_sleep.yy"
+      }
+    },
+    {
+      "id": {
+        "name": "snd_last_hearth",
+        "path": "sounds/snd_last_hearth/snd_last_hearth.yy"
+      }
     }
   ],
   "resourceType": "GMProject",
